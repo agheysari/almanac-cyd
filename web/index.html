@@ -43,6 +43,8 @@ iframe{width:100%;height:170px;border:0;border-radius:8px;margin-top:10px;backgr
 .days button.on{background:var(--acc);color:#1b1306;border-color:var(--acc);font-weight:600}
 .x{background:none;color:var(--dim);padding:6px 9px;font-size:18px;line-height:1}.x:hover{color:var(--bad)}
 .tk{display:flex;gap:6px;margin:6px 0;align-items:center}.tk>input{flex:1;min-width:0}
+.tk .hm{flex:0 0 38px;margin:0;display:flex;justify-content:center;align-items:center;align-self:stretch;cursor:pointer}.tk .hm input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.tk.head{margin:0;font-size:12.5px;color:var(--dim)}.tk.head>span{flex:1;min-width:0}.tk.head>.hm{flex:0 0 38px;cursor:auto}.tk.head>.end{flex:0 0 109px}
 .tk .px{flex:0 0 74px;font-size:12.5px;text-align:right;color:var(--dim)}
 .up{color:var(--ok)!important}.dn{color:var(--bad)!important}
 .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
@@ -59,7 +61,7 @@ progress{width:100%;height:10px;margin-top:8px}
 #results button{display:block;width:100%;text-align:left;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px}
 #results button:hover{background:var(--in)}
 output{color:var(--txt);font-weight:600}
-@media(max-width:480px){.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
+@media(max-width:480px){.tk{gap:5px}.tk>input[type=text]{padding:8px 7px}.tk .px{flex-basis:54px}.tk .x{padding:6px 7px}.tk.head>.end{flex-basis:84px}.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
 [hidden]{display:none!important}
 .up2{align-items:center;flex-wrap:wrap}.up2 input{flex:1 1 180px}
 </style>
@@ -141,6 +143,7 @@ output{color:var(--txt);font-weight:600}
   <h2>Markets</h2>
   <div id="tickers"></div>
   <button id="addTk" onclick="addTicker()">Add symbol</button>
+  <p class="hint">The ticked ones take turns on Home. The Markets screen shows them all.</p>
   <p class="hint">Symbols as on <a href="https://finance.yahoo.com/lookup" target="_blank" rel="noopener">Yahoo Finance</a>: <b>AAPL</b>, <b>VFV.TO</b> (Toronto), <b>^GSPC</b> (index), <b>GC=F</b> (gold), <b>BTC-USD</b>, <b>CAD=X</b> (US dollar in Canadian). The second box is the name on the screen; it may stay empty.</p>
   <label for="quoteMin">Update prices every (min)</label><input id="quoteMin" type="number" min="1" max="60">
   <p class="hint">Less often while all the markets on your list are closed. Prices can be delayed.</p>
@@ -271,16 +274,17 @@ $('alarms').addEventListener('change',e=>{const d=e.target.dataset,a=alarms[d.i]
 $('alarms').addEventListener('input',e=>{const d=e.target.dataset;if(d.k==='l'&&alarms[d.i])alarms[d.i].label=e.target.value.trim()});
 function addAlarm(){alarms.push({h:7,m:0,days:62,on:true,label:''});drawAlarms();dirty()}
 function drawTickers(){
-  $('tickers').innerHTML=tickers.map((t,i)=>`<div class="tk"><input type="text" value="${esc(t.s)}" maxlength="15" placeholder="Symbol" data-i="${i}" data-k="s" aria-label="Symbol" autocapitalize="characters" spellcheck="false">
+  $('tickers').innerHTML=(tickers.length?'<div class="tk head" aria-hidden="true"><span class="hm">Home</span><span>Symbol</span><span>Name</span><span class="end"></span></div>':'')+tickers.map((t,i)=>`<div class="tk"><label class="hm" title="Show on Home"><input type="checkbox" data-i="${i}" data-k="home" ${t.home?'checked':''} aria-label="Show ${esc(t.s)||'this symbol'} on Home"></label><input type="text" value="${esc(t.s)}" maxlength="15" placeholder="Symbol" data-i="${i}" data-k="s" aria-label="Symbol" autocapitalize="characters" spellcheck="false">
     <input type="text" value="${esc(t.n)}" maxlength="12" placeholder="Name" data-i="${i}" data-k="n" aria-label="Name on the screen">
     <span class="px" data-s="${esc(t.s)}"></span>
     <button class="x" onclick="tickers.splice(${i},1);drawTickers();dirty()" aria-label="Remove">&times;</button></div>`).join('')||'<p class="hint">The list is empty.</p>';
   $('addTk').disabled=tickers.length>=MAX_TICKERS;drawPrices();
 }
 $('tickers').addEventListener('change',e=>{const d=e.target.dataset,t=tickers[d.i];if(!t)return;
+  if(d.k==='home'){t.home=e.target.checked;dirty();return}
   t[d.k]=d.k==='s'?e.target.value.trim().toUpperCase():e.target.value.trim();e.target.value=t[d.k];dirty()});
-$('tickers').addEventListener('input',e=>{const d=e.target.dataset,v=e.target.value.trim();if(tickers[d.i])tickers[d.i][d.k]=d.k==='s'?v.toUpperCase():v});
-function addTicker(){tickers.push({s:'',n:''});drawTickers();$('tickers').querySelectorAll('[data-k=s]')[tickers.length-1].focus()}
+$('tickers').addEventListener('input',e=>{const d=e.target.dataset,v=e.target.value.trim();if(tickers[d.i]&&d.k!=='home')tickers[d.i][d.k]=d.k==='s'?v.toUpperCase():v});
+function addTicker(){tickers.push({s:'',n:'',home:true});drawTickers();$('tickers').querySelectorAll('[data-k=s]')[tickers.length-1].focus()}
 function drawPrices(){document.querySelectorAll('.px').forEach(e=>{const q=quotes[e.dataset.s];
   e.className='px'+(q&&q.price!=null?(q.pct>=0?' up':' dn'):'');
   e.textContent=q&&q.price!=null?(q.pct>=0?'+':'')+q.pct.toFixed(2)+'%':q?'no price':''})}

@@ -4,7 +4,7 @@
 #include <time.h>
 
 #define FW_NAME    "Almanac"
-#define FW_VERSION "1.5.2"
+#define FW_VERSION "1.6.0"
 
 #define MAX_ALARMS  5
 #define MAX_TICKERS 8
@@ -44,6 +44,8 @@ struct Settings {
   uint8_t hourBeep;
   uint16_t presets[4];    // timer presets, minutes
   Ticker tickers[MAX_TICKERS];
+  uint8_t homeTickers;    // bit per ticker: takes its turn on Home
+  bool onHome(int i) const { return tickers[i].symbol[0] && (homeTickers >> i & 1); }
   uint8_t quoteMin;       // minutes between price updates while a market is open
   uint8_t theme, brightness, colorStrength, warmth;
   bool nightDim, nightClock;

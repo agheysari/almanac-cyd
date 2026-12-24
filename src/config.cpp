@@ -19,6 +19,7 @@ void configDefaults(Settings& s) {
     strlcpy(s.tickers[i].symbol, T[i][0], sizeof(s.tickers[i].symbol));
     strlcpy(s.tickers[i].name, T[i][1], sizeof(s.tickers[i].name));
   }
+  s.homeTickers = 0xFF;
   s.quoteMin = 2;
   s.brightness = 200;
   s.colorStrength = s.warmth = 50;
@@ -55,10 +56,11 @@ void configToJson(const Settings& s, JsonObject o, bool secrets) {
   JsonArray pr = o["presets"].to<JsonArray>();
   for (uint16_t p : s.presets) pr.add(p);
   JsonArray tk = o["tickers"].to<JsonArray>();
-  for (const Ticker& t : s.tickers) {
+  for (int i = 0; i < MAX_TICKERS; i++) {
+    const Ticker& t = s.tickers[i];
     if (!t.symbol[0]) continue;
     JsonObject x = tk.add<JsonObject>();
-    x["s"] = t.symbol; x["n"] = t.name;
+    x["s"] = t.symbol; x["n"] = t.name; x["home"] = s.onHome(i);
   }
   o["quoteMin"] = s.quoteMin;
   o["theme"] = s.theme; o["brightness"] = s.brightness;
@@ -156,6 +158,7 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
   if (o["tickers"].is<JsonArrayConst>()) {
     Ticker t[MAX_TICKERS];
     memset(t, 0, sizeof(t));
+    uint8_t home = 0xFF;  // on, unless it says otherwise
     int i = 0;
     for (JsonObjectConst x : o["tickers"].as<JsonArrayConst>()) {
       if (i >= MAX_TICKERS) break;
@@ -165,12 +168,15 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
         if (isalnum((unsigned char)*p) || strchr(".-^=&", *p)) t[i].symbol[l++] = toupper((unsigned char)*p);
       if (!l) continue;
       str(x["n"], t[i].name, sizeof(t[i].name));
+      if (!(x["home"] | true)) home &= ~(1 << i);
       i++;
     }
     if (memcmp(t, s.tickers, sizeof(t))) {
       memcpy(s.tickers, t, sizeof(t));
       ch(true, CHG_TICKERS);
     }
+    ch(home != s.homeTickers);  // the prices stay
+    s.homeTickers = home;
   }
   ch(num(o["quoteMin"], s.quoteMin, 1, 60));
   ch(num(o["theme"], s.theme, 0, 5));

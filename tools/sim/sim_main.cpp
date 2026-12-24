@@ -249,6 +249,7 @@ extern "C" int sim_tests() {
   configDefaults(s);
   s.alarms[0] = mk(6, 45, 0x3E, true, true, "Caf\xC3\xA9");
   strcpy(s.webPass, "secret");
+  s.homeTickers = 0xFF & ~2;  // the second one not on Home
   JsonDocument d;
   configToJson(s, d.to<JsonObject>(), true);
   configDefaults(r);
@@ -256,6 +257,7 @@ extern "C" int sim_tests() {
   JsonDocument d2;
   configToJson(r, d2.to<JsonObject>(), true);
   check(d == d2 && !strcmp(r.webPass, "secret"), "settings don't survive saving");
+  check(r.onHome(0) && !r.onHome(1) && r.onHome(2) && !r.onHome(7), "shown on Home: %02x", r.homeTickers);
   check(configFromJson(r, d.as<JsonObjectConst>()) == 0, "unchanged settings count as a change");
   configToJson(s, d.to<JsonObject>(), false);
   check(d["webPass"].isNull() && d["webPassSet"] == true, "password readable");
@@ -467,6 +469,79 @@ extern "C" int sim_modules(int now32) {
   configFromJson(s, d.as<JsonObjectConst>());
   check(s.modules == 2, "left alone by older settings");
   cfg.modules = MOD_ALL;
+  return fails;
+}
+
+// The Markets card on Home: only the ticked ones, each in turn
+static uint32_t cardSum() {
+  Canvas w = {whole, 0, SCR_H};
+  drawFrame(w, f);
+  uint32_t h = 2166136261u;
+  for (int y = 128; y < 200; y++)
+    for (int x = 216; x < 312; x++) h = (h ^ whole[y * SCR_W + x]) * 16777619u;
+  return h;
+}
+static bool marketsOnHome() {
+  for (int z = 0; z < gZoneCount; z++)
+    if (gZones[z].y >= 128 && gZones[z].y < 200 && gZones[z].arg == SC_MARKETS) return true;
+  return false;
+}
+extern "C" int sim_home_tickers(int now32) {
+  demo(now32);
+  uint32_t one[MAX_TICKERS];
+  for (int i = 0; i < MAX_TICKERS; i++) {
+    cfg.homeTickers = 1 << i;
+    one[i] = cardSum();
+    for (int j = 0; j < i; j++) check(one[i] != one[j], "cards %d and %d look the same", i, j);
+    f.ms += 6000;
+    check(cardSum() == one[i], "a single one stays");
+    f.ms -= 6000;
+  }
+  for (int mask : {0xFF, 0x0A, 0x81, 0x70}) {
+    cfg.homeTickers = mask;
+    int seen = 0, last = -1;
+    for (int k = 0; k < 8; k++) {
+      f.ms = 1000 + k * 6000;
+      uint32_t h = cardSum();
+      int i = 0;
+      while (i < MAX_TICKERS && one[i] != h) i++;
+      check(i < MAX_TICKERS && (mask >> i & 1) && i != last, "mask %02x, turn %d: %d", mask, k, i);
+      seen |= 1 << i;
+      last = i;
+    }
+    check(seen == mask, "mask %02x: only %02x seen", mask, seen);
+  }
+  draw("home-tickers");
+  cfg.homeTickers = 0;
+  draw("home-tickers-none");
+  check(!marketsOnHome(), "none ticked, but a card");
+  cfg.modules = 1 << SC_MARKETS;
+  draw("home-tickers-only");
+  check(!marketsOnHome(), "none ticked, but the only card");
+  cfg.modules = MOD_ALL;
+  uiGo(SC_MARKETS);
+  draw("home-tickers-markets");
+  int rows = 0;
+  for (int z = 0; z < gZoneCount; z++) rows += gZones[z].y >= 30 && gZones[z].y < 200;
+  check(rows == 4, "Markets shows them all: %d", rows);
+  uiGo(SC_HOME);
+  memset(cfg.tickers, 0, sizeof(cfg.tickers));
+  draw("");
+  check(marketsOnHome(), "an empty list says so");
+
+  // from the page: a tick alone keeps the prices, and older lists are all on
+  Settings s;
+  configDefaults(s);
+  JsonDocument d;
+  deserializeJson(d, "{\"tickers\":[{\"s\":\"SPY\"},{\"s\":\"\",\"home\":false},{\"s\":\"QQQ\",\"home\":false},{\"s\":\"GC=F\",\"n\":\"Gold\",\"home\":true},{\"s\":\"BTC-USD\",\"n\":\"Bitcoin\"}]}");
+  check(configFromJson(s, d.as<JsonObjectConst>()) == CHG_ANY && s.homeTickers == 0xFD, "tick: %02x", s.homeTickers);
+  check(!configFromJson(s, d.as<JsonObjectConst>()), "the same again is no change");
+  deserializeJson(d, "{\"theme\":1}");
+  configFromJson(s, d.as<JsonObjectConst>());
+  check(s.homeTickers == 0xFD, "left alone by other settings");
+  deserializeJson(d, "{\"tickers\":[{\"s\":\"SPY\",\"n\":\"\"},{\"s\":\"QQQ\",\"n\":\"\"}]}");
+  configFromJson(s, d.as<JsonObjectConst>());
+  check(s.onHome(0) && s.onHome(1) && !s.onHome(2), "a list from before");
   return fails;
 }
 

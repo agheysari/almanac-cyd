@@ -355,11 +355,16 @@ static void skyCard(Canvas& c, Frame& f, int x, int Y, int W) {
   }
 }
 
+static int tickerList(const Settings& s, int* out, bool home = false) {  // home: only those shown there
+  int n = 0;
+  for (int i = 0; i < MAX_TICKERS; i++)
+    if (home ? s.onHome(i) : s.tickers[i].symbol[0] != 0) out[n++] = i;
+  return n;
+}
+
 static void marketCard(Canvas& c, Frame& f, int x, int Y, int W) {  // one ticker at a time
   const Settings& s = *f.cfg;
-  int used[MAX_TICKERS], n = 0;
-  for (int i = 0; i < MAX_TICKERS; i++)
-    if (s.tickers[i].symbol[0]) used[n++] = i;
+  int used[MAX_TICKERS], n = tickerList(s, used, true);
   if (!n) {
     hint(c, x + W / 2, Y + 22, W - 8, "No", "watchlist", DIM);
     return;
@@ -444,7 +449,10 @@ static void home(Canvas& c, Frame& f) {
   int side = sec ? textWidth(F44, "00") + 6 : half ? 28 : 0;
   int w = textWidth(F98, b), x0 = (SCR_W - w - side) / 2;
   // in the middle of its space, or a little up for the timer's bar
-  const uint8_t scr = s.screens(), cards = scr & (1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_MARKETS);
+  const uint8_t scr = s.screens();
+  uint8_t cards = scr & (1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_MARKETS);
+  int tk[MAX_TICKERS];
+  if (tickerList(s, tk) && !tickerList(s, tk, true)) cards &= ~(1 << SC_MARKETS);  // a list, but none of it for Home
   const int Y0 = (cards ? 42 : scr == 1 << SC_HOME ? 96 : 79) - (f.timer->state == TM_IDLE ? 0 : 3);
   c.text(F98, b, x0, Y0, TEXT);
   if (sec) {
@@ -860,13 +868,6 @@ static void editAlarm(Canvas& c, Frame& f) {
 }
 
 // ---- markets ----
-
-static int tickerList(const Settings& s, int* out) {
-  int n = 0;
-  for (int i = 0; i < MAX_TICKERS; i++)
-    if (s.tickers[i].symbol[0]) out[n++] = i;
-  return n;
-}
 
 static void markets(Canvas& c, Frame& f) {
   const Settings& s = *f.cfg;

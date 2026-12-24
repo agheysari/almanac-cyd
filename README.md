@@ -30,7 +30,7 @@ Tap an icon at the bottom to change screen, or press the board's **BOOT** button
 
 <img src="docs/images/home.png" width="420" align="right" alt="Home: large clock with seconds, weather, sunrise and a share price">
 
-A large clock with today's weather, the next sunrise or sunset, and your watchlist in turn. The next alarm is at the top. Tap a card to open its screen, the **date** for the calendar, or the icon at the top right for the settings.
+A large clock with today's weather, the next sunrise or sunset, and your watchlist in turn. You choose which symbols take part. The next alarm is at the top. Tap a card to open its screen, the **date** for the calendar, or the icon at the top right for the settings.
 
 While a timer runs, a bar under the clock shows how much is left. It turns grey when the timer is paused.
 
@@ -162,7 +162,7 @@ Open `http://almanac.local`, or the address behind the icon at the top right of 
 - **Alarms and sound:** time, days, name, snooze length, volume, a beep every hour (off, by day, or day and night), and sound tests.
 - **Location:** search or coordinates, and the time zone.
 - **Clock and weather:** 12 or 24 hours, seconds on Home, the time on every screen, °C or °F, wind in km/h, mph, kt or m/s, and the four timer buttons.
-- **Markets:** the watchlist and how often prices are updated.
+- **Markets:** the watchlist, which symbols take turns on Home, and how often prices are updated. With none ticked, Home has no Markets card.
 - **Look:** theme, brightness, colour strength and warmth.
 - **When nobody touches it:** stay, go to Home, or change screens in turn; night hours.
 - **Device:** turn the screen 180°, invert colours, address, page password, touch calibration, restart, firmware update.
