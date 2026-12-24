@@ -52,6 +52,7 @@ void configToJson(const Settings& s, JsonObject o, bool secrets) {
     x["h"] = a.hour; x["m"] = a.minute; x["days"] = a.days; x["on"] = a.on; x["label"] = a.label;
   }
   o["snoozeMin"] = s.snoozeMin; o["ringMin"] = s.ringMin; o["volume"] = s.volume;
+  o["hourBeep"] = s.hourBeep;
   JsonArray pr = o["presets"].to<JsonArray>();
   for (uint16_t p : s.presets) pr.add(p);
   JsonArray tk = o["tickers"].to<JsonArray>();
@@ -151,6 +152,7 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
   ch(num(o["snoozeMin"], s.snoozeMin, 1, 60));
   ch(num(o["ringMin"], s.ringMin, 1, 60));
   ch(num(o["volume"], s.volume, 0, 100));
+  ch(num(o["hourBeep"], s.hourBeep, 0, HB_COUNT - 1));
   for (int i = 0; i < 4; i++) ch(num(o["presets"][i], s.presets[i], 1, 1439));
   if (o["tickers"].is<JsonArrayConst>()) {
     Ticker t[MAX_TICKERS];

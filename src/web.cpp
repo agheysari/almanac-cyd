@@ -172,6 +172,7 @@ static void postAction() {
   else if (a == "next") uiButton();
   else if (a == "refresh") netRefresh(true, true);
   else if (a == "testsound") { if (!uiRinging()) soundPlay(TUNE_TEST); }
+  else if (a == "testbeep") { if (!uiRinging()) soundPlay(TUNE_HOUR); }
   else if (a == "calibrate") gPending = DO_CALIBRATE;
   else if (a == "reboot") gPending = DO_REBOOT;
   else if (a == "wifireset") gPending = DO_WIFI_FORGET;

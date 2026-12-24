@@ -357,3 +357,49 @@ extern "C" void sim_off() {
   check(gUi.screen == SC_SKY, "only the ones that are on");
   gDevice = false;
 }
+
+// Runs from just before the hour and counts the beeps
+static int hour(int h, float s = 20) {
+  clockTo(h ? h - 1 : 23, 59, 50);
+  if (!uiRinging()) sTune = TUNE_OFF;
+  int n = 0;
+  for (int i = 0; i < s * 5; i++) {
+    run(0.2f);
+    if (sTune == TUNE_HOUR) { n++; sTune = TUNE_OFF; }
+  }
+  return n;
+}
+
+// The beep on the hour
+extern "C" void sim_hour() {
+  gDevice = true;
+  configDefaults(gCfg);
+  gCfg.nightClock = gCfg.nightDim = false;
+  check(gCfg.hourBeep == HB_OFF && hour(10) == 0, "off at first");
+  gCfg.hourBeep = HB_DAY;
+  check(hour(11) == 1, "once at 11:00");
+  check(hour(21) == 1 && hour(22) == 0 && hour(0) == 0 && hour(6) == 0 && hour(7) == 1, "by day only, 7:00 to 21:00");
+  gCfg.hourBeep = HB_ALWAYS;
+  check(hour(22) == 1 && hour(0) == 1 && hour(3) == 1, "day and night");
+  clockTo(10, 0, 30);
+  run(1);
+  sTune = TUNE_OFF;
+  run(60);
+  check(sTune == TUNE_OFF, "not in the middle of the hour");
+  hour(12, 11);
+  sBase -= 3;  // the network puts the clock back across the hour
+  sTune = TUNE_OFF;
+  run(10);
+  check(sTune == TUNE_OFF, "not twice when the clock is put back");
+  setAlarm(0, 13, 0, 0x7F, "Lunch");
+  check(hour(13) == 0 && uiRinging() && sTune == TUNE_ALARM, "an alarm on the hour goes first");
+  press(250, 200);
+  memset(gCfg.alarms, 0, sizeof(gCfg.alarms));
+  // half an hour off, as in India: on the local hour
+  setenv("TZ", "IST-5:30", 1);
+  tzset();
+  check(hour(15) == 1, "in a zone with half hours");
+  setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
+  tzset();
+  gDevice = false;
+}

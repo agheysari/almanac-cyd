@@ -7,7 +7,7 @@
   <img src="docs/images/weather.png" width="48%" alt="Weather screen: now, the next 24 hours and five days">
 </p>
 
-- **Clock** with the next alarm, the weather, the next sunrise or sunset, and your watchlist in turn.
+- **Clock** with the next alarm, the weather, the next sunrise or sunset, and your watchlist in turn. It can beep on the hour.
 - **Weather** for the next 24 hours and five days.
 - **Sun and moon:** where the sun is now, sunrise, sunset, twilight, and the moon as it looks tonight.
 - **Timer** with quick buttons or any time you set, and **five alarms** with weekdays, snooze and a rising sound.
@@ -157,7 +157,7 @@ Open `http://almanac.local`, or the address behind the icon at the top right of 
 
 - **Screen now:** a live picture. Tap it to press the same spot on the device.
 - **Modules:** switch the parts you don't use off.
-- **Alarms and sound:** time, days, name, snooze length, volume, and a sound test.
+- **Alarms and sound:** time, days, name, snooze length, volume, a beep every hour (off, by day, or day and night), and sound tests.
 - **Location:** search or coordinates, and the time zone.
 - **Clock and weather:** 12 or 24 hours, seconds on Home, the time on every screen, °C or °F, wind in km/h, mph, kt or m/s, and the four timer buttons.
 - **Markets:** the watchlist and how often prices are updated.
@@ -197,7 +197,7 @@ New firmware runs on trial for about a minute. It is kept once the screen, Wi-Fi
 | `pio` isn't recognised | Use `python -m platformio run -e cyd -t upload`. |
 | No COM port on Windows | Install the **CH340 driver** (CH341SER from wch-ic.com), and check that the cable carries data. |
 | "Filename too long" while building on Windows | Use a short build folder: `set PLATFORMIO_WORKSPACE_DIR=C:\pio-almanac`. |
-| An alarm makes no sound | Is a speaker on the SPEAK connector? Then use **Test sound** and check the volume. |
+| An alarm makes no sound | Is a speaker on the SPEAK connector? Then use **Test alarm sound** and check the volume. |
 | Taps land in the wrong place | **Calibrate touch** on the settings page, then press the two crosses. |
 | Colours look like a photo negative | Switch **Invert colours** on or off. |
 | Colours look pale or bluish | Raise **Colour strength** or **Warmth**. 50 is the standard for your screen. |
@@ -235,7 +235,7 @@ This compiles the real code with the ESP32 compiler, runs it in a small interpre
 
 **Settings page.** `node tools/mock_device.mjs 8099 docs/images/home.png`, then open `http://localhost:8099`.
 
-**JSON API:** `GET` and `POST /api/config`, `GET /api/status`, `GET /api/screen` (a picture of the display), `POST /api/action?do=tap&x=&y=|next|refresh|testsound|calibrate|reboot|wifireset|factory`, `POST /update`.
+**JSON API:** `GET` and `POST /api/config`, `GET /api/status`, `GET /api/screen` (a picture of the display), `POST /api/action?do=tap&x=&y=|next|refresh|testsound|testbeep|calibrate|reboot|wifireset|factory`, `POST /update`.
 
 Decisions are recorded in [docs/adr](docs/adr/README.md).
 

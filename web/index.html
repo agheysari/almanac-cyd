@@ -99,7 +99,9 @@ output{color:var(--txt);font-weight:600}
   <label for="volume">Volume <output id="volumeV"></output></label>
   <input id="volume" type="range" min="0" max="100">
   <label class="chk"><input id="led" type="checkbox">Flash the light on the back while ringing</label>
-  <button onclick="testSound()">Test sound</button>
+  <label for="hourBeep">Beep every hour</label>
+  <select id="hourBeep"><option value="0">Off</option><option value="1">By day (not in the night hours)</option><option value="2">Day and night</option></select>
+  <div class="btns"><button onclick="testSound('testsound')">Test alarm sound</button><button onclick="testSound('testbeep')">Test beep</button></div>
   <p class="hint">Sound needs a small 8&#8486; speaker on the board's 2-pin SPEAK connector. Without one, the screen still lights up and shows the alarm.</p>
 </section>
 
@@ -228,7 +230,7 @@ const MAX_ALARMS=5,MAX_TICKERS=8;  // as in src/model.h
 const SCREENS=['Home','Weather','Sun and moon','Timer','Alarms','Markets'];
 const MODS=[[1,'Weather'],[2,'Sun and moon'],[3,'Timer'],[4,'Alarms'],[6,'Calendar'],[5,'Markets']];  // bits as in src/model.h
 const BOOLS=['seconds','timeAll','led','nightDim','nightClock','flip','invert'],SELB=['h24','tempF'];
-const NUMS=['snoozeMin','ringMin','volume','lat','lon','windUnit','quoteMin','brightness','colorStrength','warmth','idleMode','idleSec','nightFrom','nightTo','nightBrightness'];
+const NUMS=['snoozeMin','ringMin','volume','hourBeep','lat','lon','windUnit','quoteMin','brightness','colorStrength','warmth','idleMode','idleSec','nightFrom','nightTo','nightBrightness'];
 const STRS=['locName','hostname','tz'];
 const LIVE=['brightness','colorStrength','warmth'];
 // Device colour themes - keep in step with THEMES in src/screens.cpp
@@ -340,7 +342,7 @@ async function save(){
   }catch(e){toast('Not saved: '+e.message,5000)}
   $('save').disabled=false;
 }
-async function testSound(){const v=+$('volume').value;if(v!==cfg.volume)await live({volume:v});act('testsound','Playing')}
+async function testSound(a){const v=+$('volume').value;if(v!==cfg.volume)await live({volume:v});act(a,'Playing')}
 async function clearPass(){if(!confirm('Remove the password?'))return;try{await post({webPassClear:true});fill(await api('/api/config'));toast('Password removed')}catch(e){toast('Failed: '+e.message)}}
 async function factory(){
   if(!confirm('Set everything back to the defaults?\n\nLost: alarms, location, watchlist, units, look, address and page password.\nKept: Wi-Fi and touch calibration.\n\nThis cannot be undone.'))return;

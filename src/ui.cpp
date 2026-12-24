@@ -162,6 +162,22 @@ static void checkAlarms() {
   }
 }
 
+// After checkAlarms(), so that something ringing on the hour goes first
+static void checkHour() {
+  static time_t seen = 0, beeped = 0;
+  time_t now = time(nullptr);
+  if (now < CLOCK_VALID || now == seen) return;
+  seen = now;
+  struct tm t;
+  localtime_r(&now, &t);
+  // a few seconds of room, in case the loop was busy; not twice if the clock is put back a little
+  if (t.tm_min || t.tm_sec > 5 || (now >= beeped - 60 && now < beeped + 60)) return;
+  beeped = now;
+  if (gCfg.hourBeep == HB_OFF || f.ring) return;
+  if (gCfg.hourBeep == HB_DAY && hourIn(t.tm_hour, gCfg.nightFrom, gCfg.nightTo)) return;
+  soundPlay(TUNE_HOUR);
+}
+
 // ---- light ----
 
 static void lights() {
@@ -301,6 +317,7 @@ void uiLoop() {
   static uint32_t lastFrame = 0;
   checkModules();
   checkAlarms();
+  checkHour();
   idle();
   if (sSaveAt && millis() - sSaveAt > 1500) uiSaveNow();
   time_t now = time(nullptr);

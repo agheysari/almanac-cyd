@@ -4,7 +4,7 @@
 #include <time.h>
 
 #define FW_NAME    "Almanac"
-#define FW_VERSION "1.4.0"
+#define FW_VERSION "1.5.0"
 
 #define MAX_ALARMS  5
 #define MAX_TICKERS 8
@@ -16,6 +16,7 @@ enum ScreenId : uint8_t { SC_HOME = 0, SC_WEATHER, SC_SKY, SC_TIMER, SC_ALARMS, 
 #define MOD_CALENDAR SC_COUNT
 #define MOD_ALL      (((1 << (SC_COUNT + 1)) - 1) & ~(1 << SC_HOME))
 enum WindUnit : uint8_t { WU_KMH = 0, WU_MPH, WU_KT, WU_MS, WU_COUNT };
+enum HourBeep : uint8_t { HB_OFF = 0, HB_DAY, HB_ALWAYS, HB_COUNT };  // HB_DAY: not in the night hours
 enum IdleMode : uint8_t { IDLE_STAY = 0, IDLE_HOME, IDLE_ROTATE, IDLE_COUNT };
 
 struct Alarm {
@@ -40,6 +41,7 @@ struct Settings {
   bool timeAll;           // the time takes the place of the Home icon on the other screens
   Alarm alarms[MAX_ALARMS];
   uint8_t snoozeMin, ringMin, volume;  // volume 0..100
+  uint8_t hourBeep;
   uint16_t presets[4];    // timer presets, minutes
   Ticker tickers[MAX_TICKERS];
   uint8_t quoteMin;       // minutes between price updates while a market is open

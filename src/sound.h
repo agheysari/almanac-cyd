@@ -2,6 +2,6 @@
 #pragma once
 #include <stdint.h>
 
-enum Tune : uint8_t { TUNE_OFF = 0, TUNE_ALARM, TUNE_TIMER, TUNE_TEST };
+enum Tune : uint8_t { TUNE_OFF = 0, TUNE_ALARM, TUNE_TIMER, TUNE_TEST, TUNE_HOUR };
 void soundBegin();
 void soundPlay(uint8_t tune);  // the alarm and timer repeat until TUNE_OFF

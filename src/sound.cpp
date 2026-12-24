@@ -41,6 +41,10 @@ static void soundTask(void*) {
       else if (t == TUNE_TIMER) {
         for (int i = 0; i < 3 && sTune == t; i++) { note(1568, 110, amp); rest(70); }
         rest(700);
+      } else if (t == TUNE_HOUR) {  // two pips, like a digital watch, and softer than an alarm
+        note(2093, 70, amp / 2);
+        rest(80);
+        if (sTune == t) note(2093, 70, amp / 2);
       } else {
         static const float RISE[] = {784, 988, 1175, 1568};  // G major, upwards
         for (float f : RISE) {
@@ -50,7 +54,7 @@ static void soundTask(void*) {
         }
         rest(700);
       }
-      if (t == TUNE_TEST && sTune == t) sTune = TUNE_OFF;
+      if ((t == TUNE_TEST || t == TUNE_HOUR) && sTune == t) sTune = TUNE_OFF;
       if (sTune != t) start = millis();
     }
     dacDisable(PIN_SPEAKER);
