@@ -8,6 +8,7 @@
 #include <WiFi.h>
 #include <WiFiManager.h>
 #include "app.h"
+#include "light.h"
 #include "net.h"
 #include "panel.h"
 #include "rollback.h"
@@ -101,6 +102,7 @@ void setup() {
   panelBegin();
   touchBegin();
   soundBegin();
+  lightBegin();
   uiBegin();
   uiMessage(FW_NAME, nullptr, "Starting");
 
@@ -133,6 +135,7 @@ void loop() {
   }
   onlineCheck();
   doPending();
+  lightLoop();
   uiLoop();
   delay(2);
 }

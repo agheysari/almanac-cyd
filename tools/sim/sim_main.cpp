@@ -40,10 +40,17 @@ static Alarm mk(int h, int m, int days, bool on, bool used, const char* label) {
   strlcpy(a.label, label, sizeof(a.label));
   return a;
 }
+static DateNote dn(int y, int m, int d, int repeat, const char* name) {
+  DateNote n = {};
+  n.year = y; n.month = m; n.day = d; n.repeat = repeat;
+  strlcpy(n.name, name, sizeof(n.name));
+  return n;
+}
 static Settings cfg;
 static Timer timer;
 static Frame f;
 static char missed[20];
+static PriceHit hits[MAX_TICKERS];
 static int sEvents[8];
 bool gDevice = false;     // sim_device.cpp is running
 void devEvent(uint8_t e);
@@ -62,6 +69,7 @@ void check(bool ok, const char* fmt, ...) {
 }
 
 static void draw(const char* name) {
+  notesUpdate(f);  // as ui.cpp does before each frame
   Canvas c = {strips, 0, 30};
   for (int y = 0; y < SCR_H; y += 30) {
     c.px = strips + y * SCR_W;
@@ -253,6 +261,14 @@ extern "C" int sim_tests() {
   memcpy(s.cardOrder, CO, 3);
   memcpy(s.iconOrder, IO, 5);
   s.homeTickers = 0xFF & ~2;  // the second one not on Home
+  s.alerts[1] = {512.25f, 0, 2.5f};
+  s.alerts[3] = {0, 40000, 0};
+  s.dates[0] = dn(2020, 2, 29, DR_YEAR, "Zo\xC3\xAB");
+  s.dates[1] = dn(2026, 12, 28, DR_2WEEKS, "Bins");
+  s.dateDays = -1;
+  s.rainPct = 0;
+  s.autoBright = true;
+  s.darkBrightness = 77;
   JsonDocument d;
   configToJson(s, d.to<JsonObject>(), true);
   configDefaults(r);
@@ -261,6 +277,9 @@ extern "C" int sim_tests() {
   configToJson(r, d2.to<JsonObject>(), true);
   check(d == d2 && !strcmp(r.webPass, "secret"), "settings don't survive saving");
   check(!memcmp(r.cardOrder, CO, 3) && !memcmp(r.iconOrder, IO, 5), "orders don't survive saving");
+  check(r.alerts[1].above == 512.25f && r.alerts[1].move == 2.5f && r.alerts[3].below == 40000 && !r.alerts[0].above, "alerts don't survive saving");
+  check(r.dates[0].day == 29 && r.dates[1].repeat == DR_2WEEKS && !strcmp(r.dates[0].name, "Zo\xC3\xAB") && !r.dates[2].name[0] && r.dateDays == -1, "dates don't survive saving");
+  check(!r.rainPct && r.autoBright && r.darkBrightness == 77, "rain and light don't survive saving");
   check(r.onHome(0) && !r.onHome(1) && r.onHome(2) && !r.onHome(7), "shown on Home: %02x", r.homeTickers);
   check(configFromJson(r, d.as<JsonObjectConst>()) == 0, "unchanged settings count as a change");
   configToJson(s, d.to<JsonObject>(), false);
@@ -273,6 +292,28 @@ extern "C" int sim_tests() {
   check(r.alarms[0].hour == 23 && r.alarms[0].used && !r.alarms[1].used, "alarm limits");
   check(strlen(r.locName) == 31, "a letter was cut in half (%d)", (int)strlen(r.locName));
   check(!strcmp(r.webPass, "secret"), "password lost");
+  deserializeJson(d, "{\"dates\":[{\"d\":20261301,\"n\":\"a\"},{\"d\":20260230,\"n\":\"b\"},{\"d\":20261224,\"n\":\"  \"},{\"n\":\"c\"},7,{\"d\":20261224,\"r\":9,\"n\":\"d\"}],"
+                     "\"dateDays\":99,\"rainPct\":-3,\"darkBrightness\":0,\"tickers\":[{\"s\":\"A\",\"above\":-4,\"below\":\"x\",\"move\":1e9}]}");
+  configFromJson(r, d.as<JsonObjectConst>());
+  check(!strcmp(r.dates[0].name, "d") && r.dates[0].repeat == DR_COUNT - 1 && !r.dates[1].name[0], "date limits: %s", r.dates[0].name);
+  check(r.dateDays == 30 && r.rainPct == 0 && r.darkBrightness == 5 && r.alerts[0].above == 0 && r.alerts[0].below == 0 && r.alerts[0].move == 1000, "more limits");
+
+  // everything filled to the brim must fit in one entry of the flash store (4000 bytes with the closing zero)
+  configDefaults(s);
+  auto full = [](char* b, size_t n) { memset(b, 'W', n - 1); b[n - 1] = 0; };
+  for (Alarm& x : s.alarms) { x = mk(23, 59, 127, true, true, ""); full(x.label, sizeof(x.label)); }
+  for (int i = 0; i < MAX_TICKERS; i++) {
+    full(s.tickers[i].symbol, sizeof(s.tickers[i].symbol));
+    full(s.tickers[i].name, sizeof(s.tickers[i].name));
+    s.alerts[i] = {98765.43f, 12345.67f, 12.75f};
+  }
+  for (DateNote& x : s.dates) { x = dn(2026, 12, 28, DR_MONTH, ""); full(x.name, sizeof(x.name)); }
+  full(s.locName, sizeof(s.locName)); full(s.hostname, sizeof(s.hostname)); full(s.tz, sizeof(s.tz)); full(s.tzName, sizeof(s.tzName)); full(s.webPass, sizeof(s.webPass));
+  s.lat = -51.47791f; s.lon = -120.12345f;
+  d.clear();
+  configToJson(s, d.to<JsonObject>(), true);
+  size_t len = measureJson(d);
+  check(!d.overflowed() && len < 3900, "full settings take %d bytes", (int)len);
   return fails;
 }
 
@@ -300,6 +341,8 @@ static void demo(time_t now) {
   f.cfg = &cfg;
   f.timer = &timer;
   f.missed = missed;
+  f.hits = hits;
+  memset(hits, 0, sizeof(hits));
   timer = {};
   timer.setS = 300;
   f.wifi = true;
@@ -626,6 +669,202 @@ extern "C" int sim_order(int now32) {
   quotesMove(was, now, q);
   for (int i = 0; i < 5; i++) check(P[i] < 0 ? !q[i].ts : q[i].ts && !memcmp(&q[i], &q0[P[i]], sizeof(Quote)), "price %d", i);
   check(!q[5].ts && !q[6].ts && !q[7].ts, "prices of what is gone");
+  return fails;
+}
+
+// Rain, dates and price alerts, and the line on Home that tells about them
+static const char* note(int i) { return i < f.nNotes ? f.notes[i].text : ""; }
+static void says(const char* what, std::initializer_list<const char*> want) {
+  notesUpdate(f);
+  check(f.nNotes == (int)want.size(), "%s: %d notes, %s", what, f.nNotes, note(0));
+  int i = 0;
+  for (const char* w : want) { check(!strcmp(note(i), w), "%s: %s, not %s", what, note(i), w); i++; }
+}
+extern "C" int sim_notes(int now32) {
+  // -- dates. Day numbers, against the weekday rule
+  DateNote d = dn(1970, 1, 1, DR_WEEK, "x");
+  for (int i = 0; i < 2400; i += 7) {
+    Month m = monthAt(1970, i);
+    for (int k = 1; k <= m.days; k++) check(dateOn(d, m.year, m.month, k) == ((m.first + k - 1) % 7 == 4), "Thursdays: %d-%d-%d", m.year, m.month + 1, k);
+  }
+  zoneTz("EST5EDT,M3.2.0,M11.1.0");
+  struct tm t = {};
+  auto in = [&](int y, int mo, int da, int max) { t.tm_year = y - 1900; t.tm_mon = mo - 1; t.tm_mday = da; return dateIn(d, t, max); };
+  d = dn(2020, 2, 29, DR_YEAR, "leap");
+  check(in(2026, 2, 26, 9) == 2 && in(2028, 2, 26, 9) == 3 && in(2026, 2, 28, 0) == 0, "29 February");
+  check(in(2026, 12, 24, 30) == -1, "not in the next 30 days");
+  d = dn(2027, 1, 2, DR_ONCE, "once");
+  check(in(2026, 12, 30, 5) == 3 && in(2027, 1, 3, 30) == -1 && in(2026, 1, 1, 5) == -1, "once, over New Year");
+  d = dn(2026, 12, 28, DR_2WEEKS, "bins");
+  check(in(2026, 12, 21, 7) == 7 && in(2026, 12, 29, 30) == 13 && in(2026, 12, 14, 7) == -1, "every two weeks, from the first");
+  d = dn(2026, 1, 31, DR_MONTH, "month");
+  check(in(2026, 2, 27, 9) == 1 && in(2026, 4, 30, 9) == 0 && in(2026, 5, 1, 30) == 30 && in(2025, 12, 31, 30) == -1, "every month, on its last day");
+  d.name[0] = 0;
+  check(in(2026, 1, 31, 30) == -1, "no name, no date");
+
+  // -- rain
+  demo(now32);
+  Weather keep = f.wx, &w = f.wx;
+  cfg.rainPct = 50;
+  w.cond = CD_CLOUDY;
+  w.hour0 = at(2026, 12, 23, 10, 0);
+  setTime(at(2026, 12, 23, 10, 20));
+  memset(w.hRain, 0, sizeof(w.hRain));
+  for (uint8_t& k : w.hCond) k = CD_CLOUDY;
+  for (float& k : w.hTemp) k = 5;
+  says("dry", {});
+  w.hRain[6] = 70;  // for the hour that ends at 16:00
+  says("rain", {"Rain at 15:00, 70%"});
+  cfg.rainPct = 71;
+  says("less than asked for", {});
+  cfg.rainPct = 0;
+  says("switched off", {});
+  cfg.rainPct = 70;
+  w.hCond[6] = CD_SNOW;
+  says("snow", {"Snow at 15:00, 70%"});
+  w.hCond[6] = CD_STORM;
+  cfg.h24 = false;
+  says("storm", {"Thunderstorm at 3:00 pm, 70%"});
+  cfg.h24 = true;
+  w.hCond[6] = CD_COUNT;
+  w.hTemp[6] = -1;
+  says("frost, from an old answer", {"Snow at 15:00, 70%"});
+  w.hTemp[6] = 5;
+  setTime(at(2026, 12, 23, 15, 0));
+  says("begins now", {"Rain soon, 70%"});
+  setTime(at(2026, 12, 23, 16, 0));
+  says("over", {});
+  setTime(at(2026, 12, 23, 14, 59));
+  w.cond = CD_RAIN;
+  says("raining already", {});
+  w.cond = CD_CLEAR;
+  f.ms = w.ts + WX_MAX_AGE_MS;
+  says("an old forecast", {});
+  f.ms = 101000;
+  cfg.modules = MOD_ALL & ~(1 << SC_WEATHER);
+  says("no weather module", {});
+  cfg.modules = MOD_ALL;
+  setTime(at(2026, 12, 23, 10, 20));
+  w.hRain[6] = 0;
+  w.hRain[14] = 90;
+  says("more than 12 hours away", {});
+  w.hRain[13] = 90;
+  says("tonight", {"Rain at 22:00, 90%"});
+  w.ts = 0;
+  says("no forecast", {});
+  w = keep;
+
+  // -- price alerts
+  Quote q = f.q[0];  // SPY, 23 December, 734.44 after 728.70: +0.79 %
+  PriceAlert a = {};
+  PriceHit h = {};
+  time_t open = q.start + 7200;
+  check(q.today && !priceCheck(a, h, q, open), "nothing set");
+  a.above = 734.5f;
+  check(!priceCheck(a, h, q, open), "not yet");
+  q.price = 734.5f;
+  check(priceCheck(a, h, q, open) && h.kind == PH_ABOVE && h.value == 734.5f && !a.above, "above");
+  check(!priceCheck(a, h, q, open), "only once");
+  a.below = 700;
+  q.price = 699;
+  check(priceCheck(a, h, q, open) && h.kind == PH_BELOW && !a.below, "below");
+  a.move = 3.5f;
+  check(!priceCheck(a, h, q, open) && h.kind == PH_BELOW, "a move hides a price nobody has seen");
+  h.kind = PH_NONE;
+  check(!priceCheck(a, h, q, open), "nor comes after it");
+  a.move = 4;
+  check(priceCheck(a, h, q, open) && h.kind == PH_MOVE && h.value < -4, "moved %d", (int)(h.value * 100));
+  q.price = 690;
+  check(!priceCheck(a, h, q, open + 600), "once a day");
+  a.move = 5;
+  check(priceCheck(a, h, q, open + 700), "a larger one was set");
+  a.move = 3;
+  check(!priceCheck(a, h, q, open + 800), "a smaller one says nothing new");
+  Quote n = q;
+  n.start += 86400; n.end += 86400;
+  n.today = false;  // before the first trade: still yesterday's move
+  check(!priceCheck(a, h, n, n.start + 60) && h.kind == PH_MOVE, "yesterday's move told again");
+  n.today = true;
+  n.price = 728;
+  check(!priceCheck(a, h, n, n.start + 1200) && h.kind == PH_NONE, "the next day takes it away");
+  n.price = 800;
+  check(priceCheck(a, h, n, n.start + 1300) && h.value > 9, "and it can move again");
+  h = {};
+  check(!priceCheck(a, h, n, n.end + 7200), "after hours or at the weekend");
+  a.above = 750;
+  check(priceCheck(a, h, n, n.end + 7200), "a price counts at any time");
+  n.ts = 0;
+  a.above = 1;
+  check(!priceCheck(a, h, n, n.start + 1300), "no price");
+
+  // -- on Home
+  demo(at(2026, 12, 24, 15, 10));
+  cfg.rainPct = 0;
+  hits[0] = {PH_ABOVE, 750, 0, 0};
+  hits[2] = {PH_MOVE, -3.14f, 0, 0};
+  cfg.dates[0] = dn(1961, 12, 27, DR_YEAR, "Mum's birthday");
+  cfg.dates[1] = dn(2026, 12, 25, DR_YEAR, "Christmas Day");
+  cfg.dates[2] = dn(2026, 12, 11, DR_WEEK, "Bin day");
+  cfg.dates[3] = dn(2026, 12, 26, DR_WEEK, "Not yet");
+  cfg.dates[4] = dn(2026, 12, 24, DR_ONCE, "Dinner");
+  says("all together", {"SPY above 750.00", "Gold down 3.1%", "Today: Dinner", "Tomorrow: Christmas Day", "Tomorrow: Bin day", "3 days to Mum's birthday"});
+  static const char* const N[] = {"note-price", "note-price-down", "note-today", "note-tomorrow", "note-bins", "note-days"};
+  for (int i = 0; i < 6; i++) {
+    f.ms = 6000 * (6 + i) + 100;
+    draw(N[i]);
+  }
+  check(tap(160, 114) && gUi.mode == MD_CAL && gUi.month == 0 && gUi.day == 27, "a date opens the calendar: %d", gUi.day);
+  draw("calendar-day");
+  check(tap(28 + 5 * 44, 72 + 3 * 24) && gUi.mode == MD_CAL && gUi.day == 25, "another marked day: %d", gUi.day);
+  draw("calendar-day2");
+  check(tap(28 + 5 * 44, 72 + 3 * 24) && gUi.mode == MD_SCREENS, "the same again closes it");
+  tap(60, 18);
+  check(gUi.mode == MD_CAL && !gUi.day, "opens without a day");
+  draw("calendar-dates");
+  tap(28, 72 + 24);
+  check(gUi.mode == MD_SCREENS, "a day without a mark closes it");
+  f.ms = 6000 * 6 + 100;
+  check(tap(20, 126) && gUi.mode == MD_QUOTE && gUi.sel == 0 && !hits[0].kind, "a price opens its chart and is seen");
+  uiGo(SC_HOME);
+  says("one less", {"Gold down 3.1%", "Today: Dinner", "Tomorrow: Christmas Day", "Tomorrow: Bin day", "3 days to Mum's birthday"});
+  cfg.dateDays = 0;
+  cfg.modules = MOD_ALL & ~(1 << SC_MARKETS);
+  says("on the day only", {"Today: Dinner"});
+  timer.start(f.ms);
+  draw("note-timer");
+  cfg.modules = 1 << MOD_CALENDAR | 1 << SC_TIMER;
+  draw("note-timer-plain");
+  timer.cancel();
+  cfg.modules = 1 << MOD_CALENDAR;
+  f.nextAlarm = 0;
+  draw("note-plain");
+  int zones = gZoneCount;
+  tap(160, 180);
+  check(zones == 3 && gUi.mode == MD_CAL && gUi.day == 24, "without cards or bar: %d zones, mode %d, day %d", zones, gUi.mode, gUi.day);
+  uiGo(SC_HOME);
+  cfg.dateDays = -1;
+  says("dates off", {});
+  cfg.dateDays = 30;
+  cfg.modules = MOD_ALL;
+  for (int i = 0; i < MAX_DATES; i++) { cfg.dates[i] = dn(2026, 12, 25, DR_ONCE, ""); strcpy(cfg.dates[i].name, "WWWWWWWWWWWWWWWWWWWW"); }
+  notesUpdate(f);
+  check(f.nNotes == MAX_NOTES, "too many: %d", f.nNotes);
+  setTime(at(2026, 12, 11, 9, 0));
+  f.ms = 6100;
+  draw("note-long");
+  tap(160, 114);
+  draw("calendar-day-long");
+  uiGo(SC_HOME);
+  cfg.dates[0] = dn(2027, 1, 2, DR_ONCE, "Over the year");
+  for (int i = 1; i < MAX_DATES; i++) cfg.dates[i].name[0] = 0;
+  setTime(at(2026, 12, 24, 9, 0));
+  hits[2].kind = 0;
+  cfg.rainPct = 0;
+  check(tap(160, 114) && gUi.month == 1 && gUi.day == 2, "in the next month: %d, %d", gUi.month, gUi.day);
+  uiGo(SC_HOME);
+  setTime(0);
+  says("no clock", {});
+  f.wx = keep;
   return fails;
 }
 

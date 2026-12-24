@@ -19,3 +19,6 @@ Decisions use the [MADR](https://adr.github.io/madr/) template, version 4, with 
 | [0006](0006-the-clock-does-not-wait-for-wi-fi.md) | The clock does not wait for Wi-Fi | accepted |
 | [0007](0007-carried-over-from-skyradar.md) | Parts carried over from SkyRadar | accepted |
 | [0008](0008-modules-are-a-bit-mask-and-keep-their-settings.md) | Modules are a bit mask, and keep their settings when off | accepted |
+| [0009](0009-one-line-on-home-tells-what-is-coming.md) | One line on Home tells what is coming | accepted |
+| [0010](0010-brightness-from-the-boards-light-sensor.md) | Brightness from the board's light sensor | accepted |
+| [0011](0011-releases-and-the-installer-come-from-one-workflow.md) | Releases and the installer page come from one workflow | accepted |

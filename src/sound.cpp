@@ -45,6 +45,10 @@ static void soundTask(void*) {
         note(2093, 70, amp / 2);
         rest(80);
         if (sTune == t) note(2093, 70, amp / 2);
+      } else if (t == TUNE_PRICE) {  // two notes upwards, as soft
+        note(1175, 120, amp / 2);
+        rest(40);
+        if (sTune == t) note(1760, 200, amp / 2);
       } else {
         static const float RISE[] = {784, 988, 1175, 1568};  // G major, upwards
         for (float f : RISE) {
@@ -54,7 +58,7 @@ static void soundTask(void*) {
         }
         rest(700);
       }
-      if ((t == TUNE_TEST || t == TUNE_HOUR) && sTune == t) sTune = TUNE_OFF;
+      if ((t == TUNE_TEST || t == TUNE_HOUR || t == TUNE_PRICE) && sTune == t) sTune = TUNE_OFF;
       if (sTune != t) start = millis();
     }
     dacDisable(PIN_SPEAKER);

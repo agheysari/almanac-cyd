@@ -1,0 +1,70 @@
+# Publishes the version in src/model.h: builds it, runs the simulator, makes a
+# GitHub release and puts the installer page on GitHub Pages.
+#   gh workflow run release.yml
+name: Release
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^#define FW_VERSION "\(.*\)"/\1/p' src/model.h)
+          if gh release view "v$v" >/dev/null 2>&1; then echo "::error::v$v is already out"; exit 1; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - run: pip install platformio==6.2.0
+      - run: pio run -e cyd -e cyd2usb
+      - run: node tools/sim/run.mjs pictures
+      - run: python tools/release.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release create "v$VERSION" dist/files/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Almanac $VERSION" --notes-file dist/notes.md
+
+  installer:
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

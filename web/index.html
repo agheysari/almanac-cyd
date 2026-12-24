@@ -19,7 +19,7 @@ section{break-inside:avoid;background:var(--card);border:1px solid var(--line);b
 h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--acc)}
 h3{margin:18px 0 4px;font-size:14px;font-weight:600}
 label{display:block;margin:9px 0 3px;color:var(--dim);font-size:13px}
-input[type=text],input[type=number],input[type=password],input[type=time],select{width:100%;background:var(--in);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;color-scheme:dark}
+input[type=text],input[type=number],input[type=password],input[type=time],input[type=date],select{width:100%;background:var(--in);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;color-scheme:dark}
 input[type=range]{width:100%;accent-color:var(--acc)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
@@ -52,6 +52,11 @@ iframe{width:100%;height:170px;border:0;border-radius:8px;margin-top:10px;backgr
 .ord>.fixed{opacity:.55;cursor:default}
 .ord svg{width:22px;height:22px;fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .drag{cursor:grabbing!important}.ord .drag{border-color:var(--acc);background:var(--btn)}.tk.drag{background:var(--btn);border-radius:8px}
+.al,.dt{display:grid;gap:6px;align-items:center;margin:6px 0}
+.al{grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr))}.al>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt{grid-template-columns:minmax(0,1fr) 140px 136px 32px}
+.al.head,.dt.head{margin-bottom:0;font-size:12.5px;color:var(--dim)}
+.al input,.dt input,.dt select{padding:8px 6px!important}
 .up{color:var(--ok)!important}.dn{color:var(--bad)!important}
 .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
 .th{padding:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--in);text-align:left}
@@ -67,7 +72,7 @@ progress{width:100%;height:10px;margin-top:8px}
 #results button{display:block;width:100%;text-align:left;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px}
 #results button:hover{background:var(--in)}
 output{color:var(--txt);font-weight:600}
-@media(max-width:480px){.tk{gap:4px}.tk .hm,.tk.head>.hm{flex-basis:34px}.ord>*{font-size:11px}.tk>input[type=text]{padding:8px 6px}.tk .px{flex-basis:54px}.tk .x{padding:6px 7px}.tk.head>.end{flex-basis:83px}.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
+@media(max-width:480px){.dt.head{display:none}.dt{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;border-bottom:1px solid var(--line);padding-bottom:8px}.dt>:nth-child(1){grid-column:1/3}.dt>:nth-child(4){grid-area:1/3}.tk{gap:4px}.tk .hm,.tk.head>.hm{flex-basis:34px}.ord>*{font-size:11px}.tk>input[type=text]{padding:8px 6px}.tk .px{flex-basis:54px}.tk .x{padding:6px 7px}.tk.head>.end{flex-basis:83px}.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
 [hidden]{display:none!important}
 .up2{align-items:center;flex-wrap:wrap}.up2 input{flex:1 1 180px}
 </style>
@@ -148,8 +153,21 @@ output{color:var(--txt);font-weight:600}
   </div>
   <label class="chk"><input id="seconds" type="checkbox">Show seconds next to the clock on Home</label>
   <label class="chk"><input id="timeAll" type="checkbox">Show the time on every screen, in place of the Home icon</label>
+  <div data-mod="1"><label for="rainPct">Rain warning on Home</label>
+  <select id="rainPct"><option value="0">Off</option><option value="30">From a 30% chance</option><option value="50">From a 50% chance</option><option value="70">From a 70% chance</option><option value="90">From a 90% chance</option></select>
+  <p class="hint">For example "Rain at 15:00, 70%". Also for snow and storms, up to 12 hours ahead.</p></div>
   <div data-mod="3"><h3>Timer buttons (minutes)</h3>
   <div class="row" id="presets"></div></div>
+</section>
+
+<section data-mod="6">
+  <h2>Dates</h2>
+  <div id="dates"></div>
+  <button id="addDt" onclick="addDate()">Add date</button>
+  <p class="hint">Birthdays, holidays, bin days. They get a dot in the calendar; tap the day there to see its name.</p>
+  <label for="dateDays">Show on Home</label>
+  <select id="dateDays"><option value="-1">Never</option><option value="0">On the day</option><option value="1">From 1 day before</option><option value="2">From 2 days before</option><option value="3">From 3 days before</option><option value="7">From 7 days before</option><option value="14">From 14 days before</option><option value="30">From 30 days before</option></select>
+  <p class="hint">What comes every week or two is shown from the day before at the earliest.</p>
 </section>
 
 <section data-mod="5">
@@ -158,6 +176,9 @@ output{color:var(--txt);font-weight:600}
   <button id="addTk" onclick="addTicker()">Add symbol</button>
   <p class="hint">The ticked ones take turns on Home. The Markets screen shows them all. Drag the dots to change the order.</p>
   <p class="hint">Symbols as on <a href="https://finance.yahoo.com/lookup" target="_blank" rel="noopener">Yahoo Finance</a>: <b>AAPL</b>, <b>VFV.TO</b> (Toronto), <b>^GSPC</b> (index), <b>GC=F</b> (gold), <b>BTC-USD</b>, <b>CAD=X</b> (US dollar in Canadian). The second box is the name on the screen; it may stay empty.</p>
+  <div id="alS"><h3>Price alerts</h3>
+  <div id="alerts"></div>
+  <p class="hint">Leave empty what you don't need. "Moves" is up or down since yesterday's close. An alert plays two soft notes, except in the night hours, and stays on Home until you tap it. A price goes off once and is then removed here; a move comes at most once a day.</p></div>
   <label for="quoteMin">Update prices every (min)</label><input id="quoteMin" type="number" min="1" max="60">
   <p class="hint">Less often while all the markets on your list are closed. Prices can be delayed.</p>
 </section>
@@ -167,6 +188,10 @@ output{color:var(--txt);font-weight:600}
   <div id="themes" class="themes"></div>
   <label for="brightness">Brightness <output id="brightnessV"></output></label>
   <input id="brightness" type="range" min="5" max="255">
+  <label class="chk"><input id="autoBright" type="checkbox">Adjust to the light in the room</label>
+  <div id="dark"><label for="darkBrightness">Brightness in a dark room <output id="darkBrightnessV"></output></label>
+  <input id="darkBrightness" type="range" min="5" max="255">
+  <p class="hint">The setting above is then for a lit room. <span id="room"></span> The board's light sensor is simple: it tells a dark room from a lit one, but not a lit room from a sunny one.</p></div>
   <label for="colorStrength">Colour strength <output id="colorStrengthV"></output></label>
   <input id="colorStrength" type="range" min="0" max="100">
   <label for="warmth">Warmth <output id="warmthV"></output></label>
@@ -205,6 +230,10 @@ output{color:var(--txt);font-weight:600}
     <button class="danger" onclick="if(confirm('Forget the Wi-Fi network? The device then opens its own set-up network.'))act('wifireset','Wi-Fi forgotten')">Forget Wi-Fi</button>
     <button class="danger" onclick="factory()">Reset settings</button>
   </div>
+  <h3>Settings file</h3>
+  <div class="btns" style="margin-top:6px"><button onclick="backup()">Save to a file</button><button onclick="$('bk').click()">Load from a file</button></div>
+  <input id="bk" type="file" accept=".json,application/json" hidden>
+  <p class="hint">For before a reset, or to set up a second board. It holds everything on this page, your location too, but not the password or the Wi-Fi. A file from another board leaves the address and touch calibration as they are here.</p>
   <h3>Firmware update</h3>
   <div class="row up2"><input id="fw" type="file" accept=".bin" aria-label="Firmware file"><button class="fix" onclick="upload()">Upload</button></div>
   <progress id="fwp" value="0" max="100" hidden></progress>
@@ -243,13 +272,13 @@ let ZONES=[];
 try{ZONES=Intl.supportedValuesOf('timeZone')}catch(e){}
 if(!ZONES.includes('UTC'))ZONES.unshift('UTC');
 
-const MAX_ALARMS=5,MAX_TICKERS=8;  // as in src/model.h
+const MAX_ALARMS=5,MAX_TICKERS=8,MAX_DATES=16;  // as in src/model.h
 const SCREENS=['Home','Weather','Sun and moon','Timer','Alarms','Markets'];
 const MODS=[[1,'Weather'],[2,'Sun and moon'],[3,'Timer'],[4,'Alarms'],[6,'Calendar'],[5,'Markets']];  // bits as in src/model.h
-const BOOLS=['seconds','timeAll','led','nightDim','nightClock','flip','invert'],SELB=['h24','tempF'];
-const NUMS=['snoozeMin','ringMin','volume','hourBeep','lat','lon','windUnit','quoteMin','brightness','colorStrength','warmth','idleMode','idleSec','nightFrom','nightTo','nightBrightness'];
+const BOOLS=['autoBright','seconds','timeAll','led','nightDim','nightClock','flip','invert'],SELB=['h24','tempF'];
+const NUMS=['snoozeMin','ringMin','volume','hourBeep','lat','lon','windUnit','quoteMin','rainPct','dateDays','darkBrightness','brightness','colorStrength','warmth','idleMode','idleSec','nightFrom','nightTo','nightBrightness'];
 const STRS=['locName','hostname','tz'];
-const LIVE=['brightness','colorStrength','warmth'];
+const LIVE=['darkBrightness','brightness','colorStrength','warmth'];
 // Device colour themes - keep in step with THEMES in src/screens.cpp
 const THEMES=[
  {n:'Dusk',bg:'#0A0F1E',card:'#161E36',text:'#F6F2E8',dim:'#97A2C4',acc:'#FFB454'},
@@ -259,7 +288,7 @@ const THEMES=[
  {n:'Forest',bg:'#07120A',card:'#142519',text:'#F1F7EA',dim:'#93AE96',acc:'#D9C35A'},
  {n:'Paper',bg:'#EFEADD',card:'#FFFDF6',text:'#22252D',dim:'#676B78',acc:'#B84A08'}];
 
-let cfg=null,alarms=[],tickers=[],cardOrder=[],iconOrder=[],theme=0,quotes={};
+let cfg=null,alarms=[],tickers=[],dates=[],cardOrder=[],iconOrder=[],theme=0,quotes={};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=2800){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),ms)}
 async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
@@ -291,11 +320,31 @@ function drawTickers(){
     <input type="text" value="${esc(t.n)}" maxlength="12" placeholder="Name" data-i="${i}" data-k="n" aria-label="Name on the screen">
     <span class="px" data-s="${esc(t.s)}"></span>
     <button class="x" onclick="tickers.splice(${i},1);drawTickers();dirty()" aria-label="Remove">&times;</button></div>`).join('')||'<p class="hint">The list is empty.</p>';
-  $('addTk').disabled=tickers.length>=MAX_TICKERS;drawPrices();
+  $('addTk').disabled=tickers.length>=MAX_TICKERS;drawPrices();drawAlerts();
 }
+const AL=[['above','Above'],['below','Below'],['move','Moves %']];
+function drawAlerts(){
+  $('alS').hidden=!tickers.some(t=>t.s);
+  $('alerts').innerHTML='<div class="al head" aria-hidden="true"><span>Symbol</span>'+AL.map(a=>`<span>${a[1]}</span>`).join('')+'</div>'+tickers.map((t,i)=>t.s?`<div class="al"><span>${esc(t.n||t.s)}</span>${AL.map(([k,n])=>`<input type="number" step="any" min="0" ${k==='move'?'max="1000"':'max="1000000000"'} value="${t[k]||''}" data-i="${i}" data-k="${k}" aria-label="${esc(t.n||t.s)}: ${n}" placeholder="&ndash;">`).join('')}</div>`:'').join('');
+}
+$('alerts').addEventListener('input',e=>{const d=e.target.dataset,t=tickers[d.i];if(!t)return;const v=+e.target.value;if(v>0)t[d.k]=v;else delete t[d.k]});
+
+// d: 20261225, r: how often, n: name
+const RP=[[0,'Once'],[2,'Every week'],[3,'Every 2 weeks'],[4,'Every month'],[1,'Every year']];
+const iso=d=>d?`${String(d/1e4|0).padStart(4,'0')}-${two((d/100|0)%100)}-${two(d%100)}`:'';
+function drawDates(){
+  $('dates').innerHTML=(dates.length?'<div class="dt head" aria-hidden="true"><span>Name</span><span>Date</span><span>Repeats</span></div>':'')+dates.map((t,i)=>`<div class="dt"><input type="text" value="${esc(t.n)}" maxlength="20" required placeholder="Name" data-i="${i}" data-k="n" aria-label="Name of the date">
+    <input type="date" value="${iso(t.d)}" min="1900-01-01" max="2199-12-31" required data-i="${i}" data-k="d" aria-label="Date">
+    <select data-i="${i}" data-k="r" aria-label="Repeats">${RP.map(([v,n])=>`<option value="${v}" ${v===t.r?'selected':''}>${n}</option>`).join('')}</select>
+    <button class="x" onclick="dates.splice(${i},1);drawDates();dirty()" aria-label="Remove">&times;</button></div>`).join('')||'<p class="hint">No dates yet.</p>';
+  $('addDt').disabled=dates.length>=MAX_DATES;
+}
+$('dates').addEventListener('input',e=>{const d=e.target.dataset,t=dates[d.i],v=e.target.value;if(!t)return;
+  t[d.k]=d.k==='n'?v.trim():d.k==='r'?+v:+v.replace(/-/g,'')});
+function addDate(){const n=new Date();dates.push({d:n.getFullYear()*1e4+(n.getMonth()+1)*100+n.getDate(),r:1,n:''});drawDates();dirty();$('dates').querySelectorAll('[data-k=n]')[dates.length-1].focus()}
 $('tickers').addEventListener('change',e=>{const d=e.target.dataset,t=tickers[d.i];if(!t)return;
   if(d.k==='home'){t.home=e.target.checked;dirty();return}
-  t[d.k]=d.k==='s'?e.target.value.trim().toUpperCase():e.target.value.trim();e.target.value=t[d.k];dirty()});
+  t[d.k]=d.k==='s'?e.target.value.trim().toUpperCase():e.target.value.trim();e.target.value=t[d.k];drawAlerts();dirty()});
 $('tickers').addEventListener('input',e=>{const d=e.target.dataset,v=e.target.value.trim();if(tickers[d.i]&&d.k!=='home')tickers[d.i][d.k]=d.k==='s'?v.toUpperCase():v});
 function addTicker(){tickers.push({s:'',n:'',home:true});drawTickers();$('tickers').querySelectorAll('[data-k=s]')[tickers.length-1].focus()}
 function drawPrices(){document.querySelectorAll('.px').forEach(e=>{const q=quotes[e.dataset.s];
@@ -342,16 +391,20 @@ const mods=()=>[...document.querySelectorAll('.md')].reduce((m,e)=>e.checked?m|1
 function modUI(){const m=mods();document.querySelectorAll('[data-mod]').forEach(e=>e.hidden=!(m>>e.dataset.mod&1));
   // nothing to put in order
   const some=['ordC','ordI'].map(k=>{const s=!!$(k).querySelector('button:not([hidden])');$(k).parentNode.hidden=!s;return s});$('ordS').hidden=!some.includes(true)}
+function darkUI(){$('dark').hidden=!$('autoBright').checked}
 function idleUI(){$('rot').hidden=$('idleMode').value!=='2';$('idleS').style.visibility=$('idleMode').value==='0'?'hidden':''}
-const outs=()=>['volume','brightness','colorStrength','warmth'].forEach(k=>$(k+'V').value=k==='brightness'?Math.round($(k).value/2.55)+'%':$(k).value);
+const outs=()=>['volume','darkBrightness','brightness','colorStrength','warmth'].forEach(k=>$(k+'V').value=/rightness/.test(k)?Math.round($(k).value/2.55)+'%':$(k).value);
+// a value that isn't in the list, set some other way
+function pickNum(id,v,text){const s=$(id);if(![...s.options].some(o=>+o.value===v))s.add(new Option(text,v))}
 function fill(c){
   cfg=c;
+  pickNum('rainPct',c.rainPct,`From a ${c.rainPct}% chance`);pickNum('dateDays',c.dateDays,`From ${c.dateDays} days before`);
   BOOLS.forEach(k=>$(k).checked=c[k]);SELB.forEach(k=>$(k).value=c[k]?1:0);
   NUMS.concat(STRS).forEach(k=>$(k).value=c[k]);
   if(!c.locSet)$('lat').value=$('lon').value='';else{$('lat').value=+c.lat.toFixed(4);$('lon').value=+c.lon.toFixed(4)}
   $('noLoc').hidden=c.locSet;
-  alarms=copy(c.alarms);tickers=copy(c.tickers);cardOrder=copy(c.cardOrder);iconOrder=copy(c.iconOrder);theme=c.theme;
-  drawAlarms();drawTickers();themeUI();
+  alarms=copy(c.alarms);tickers=copy(c.tickers);dates=copy(c.dates);cardOrder=copy(c.cardOrder);iconOrder=copy(c.iconOrder);theme=c.theme;
+  drawAlarms();drawTickers();drawDates();themeUI();
   $('presets').innerHTML=c.presets.map((p,i)=>`<input type="number" class="pr" min="1" max="1439" value="${p}" aria-label="Timer button ${i+1}">`).join('');
   $('mods').innerHTML=MODS.map(([b,n])=>`<label class="chk"><input type="checkbox" class="md" value="${b}" ${c.modules>>b&1?'checked':''}>${n}</label>`).join('');
   $('rotM').innerHTML=SCREENS.map((s,i)=>`<label class="chk" ${i?`data-mod="${i}"`:''}><input type="checkbox" class="rm" value="${i}" ${c.rotateMask>>i&1?'checked':''}>${s}</label>`).join('');
@@ -361,7 +414,7 @@ function fill(c){
   const s=$('tzSel');
   s.innerHTML=ZONES.map(z=>`<option value="${z}">${z.replace(/_/g,' ')}</option>`).join('')+'<option value="">Other (POSIX rule)</option>';
   s.value=ZONES.includes(c.tzName)?c.tzName:'';tzUI(true);
-  outs();idleUI();mapUI();drawOrder();
+  outs();idleUI();mapUI();drawOrder();darkUI();
   if(!c.locSet&&c.tzName==='UTC')detectTz(true);  // first set-up
   dirty();
 }
@@ -377,14 +430,15 @@ function changes(){
   put('presets',[...document.querySelectorAll('.pr')].map((e,i)=>+e.value||cfg.presets[i]));
   put('rotateMask',[...document.querySelectorAll('.rm')].reduce((m,e)=>e.checked?m|1<<e.value:m,0)||1);
   put('modules',mods());put('cardOrder',cardOrder);put('iconOrder',iconOrder);
-  put('alarms',alarms);put('tickers',tickers.filter(t=>t.s));
+  put('alarms',alarms);put('tickers',tickers.filter(t=>t.s).map(t=>{const o={s:t.s,n:t.n,home:t.home};AL.forEach(([k])=>{if(t[k])o[k]=t[k]});return o}));
+  put('dates',dates.filter(t=>t.n&&t.d));
   if($('webPass').value)o.webPass=$('webPass').value;
   return o;
 }
 let saving=false;
 const clean=()=>!Object.keys(changes()).length;
 function dirty(){if(!cfg||saving)return;const c=clean(),b=$('save');b.hidden=false;b.disabled=c;b.textContent=c?'All saved':'Save changes'}
-document.addEventListener('input',e=>{if(e.target.id==='q'||e.target.id==='fw')return;outs();modUI();dirty()});
+document.addEventListener('input',e=>{if(['q','fw','bk'].includes(e.target.id))return;outs();modUI();darkUI();dirty()});
 document.addEventListener('change',e=>{if(LIVE.includes(e.target.id))live({[e.target.id]:+e.target.value});dirty()});
 async function save(){
   const bad=[...document.querySelectorAll('main input')].find(e=>!e.checkValidity()&&e.offsetParent);
@@ -398,7 +452,7 @@ async function save(){
 async function testSound(a){const v=+$('volume').value;if(v!==cfg.volume)await live({volume:v});act(a,'Playing')}
 async function clearPass(){if(!confirm('Remove the password?'))return;try{await post({webPassClear:true});fill(await api('/api/config'));toast('Password removed')}catch(e){toast('Failed: '+e.message)}}
 async function factory(){
-  if(!confirm('Set everything back to the defaults?\n\nLost: alarms, location, watchlist, units, look, address and page password.\nKept: Wi-Fi and touch calibration.\n\nThis cannot be undone.'))return;
+  if(!confirm('Set everything back to the defaults?\n\nLost: alarms, dates, location, watchlist, units, look, address and page password.\nKept: Wi-Fi and touch calibration.\n\nThis cannot be undone.'))return;
   await act('factory','Settings reset. The device is restarting',6000);setTimeout(()=>location.reload(),12000)}
 async function act(a,msg,ms){try{await api('/api/action?do='+a,{method:'POST'});if(msg)toast(msg,ms);shotSoon(250)}catch(e){toast('Failed: '+e.message)}}
 
@@ -422,6 +476,28 @@ async function search(){
   }catch(e){R.innerHTML='<p class="hint">The search needs internet access in this browser</p>'}
 }
 
+// ---- settings file ----
+const OWN=['hostname','calX0','calX1','calY0','calY1','flip','invert'];  // of this board, not of the person
+async function backup(){
+  if(!clean())return toast('Save your changes first');
+  try{const c=await api('/api/config'),s=await api('/api/status');delete c.webPassSet;
+    const b=new Blob([JSON.stringify({app:'Almanac',version:s.fw,board:s.board,saved:new Date().toLocaleDateString('sv'),settings:c},null,1)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`almanac-settings-${new Date().toLocaleDateString('sv')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);
+  }catch(e){toast('Failed: '+e.message)}}
+$('bk').addEventListener('change',async()=>{
+  const f=$('bk').files[0];if(!f)return;let d;
+  try{d=JSON.parse(await f.text())}catch(e){}
+  $('bk').value='';
+  const c=d&&d.app==='Almanac'&&d.settings;
+  if(!c||typeof c!=='object'||Array.isArray(c))return toast('This is not an Almanac settings file',5000);
+  try{const same=(await api('/api/status')).board===d.board;
+    if(!same)OWN.forEach(k=>delete c[k]);
+    ['webPass','webPassClear','webPassSet'].forEach(k=>delete c[k]);
+    if(!confirm(`Load the settings saved on ${d.saved||'an unknown day'}?\n\nThey replace the ones on this device.`+(same?'':'\n\nThe file is from another board, so the address, touch calibration and screen direction stay as they are here.')))return;
+    const r=await post(c);fill(await api('/api/config'));shotSoon(400);
+    toast(!r.ok?'The device could not store the settings':r.reboot?'Loaded. Restart the device to use the new address':'Settings loaded',4000);
+  }catch(e){toast('Not loaded: '+e.message,5000)}});
+
 // ---- device ----
 function upload(){
   const f=$('fw').files[0];if(!f)return toast('Choose a firmware file first');
@@ -431,7 +507,7 @@ function upload(){
   x.onload=()=>{let m='';try{m=JSON.parse(x.responseText).error}catch(e){}end(x.status===200?'Installed. The device is restarting':'Update failed: '+(m||x.status))};
   x.onerror=()=>end('The upload was cut off');x.open('POST','/update');x.send(fd);
 }
-let busy=false,shotT=0,shotSeen=true;
+let busy=false,told='',shotT=0,shotSeen=true;
 function shotSoon(ms){clearTimeout(shotT);shotT=setTimeout(shot,ms)}
 function shot(){
   if(busy||document.hidden||!shotSeen)return shotSoon(1500);
@@ -454,6 +530,8 @@ async function poll(){
     $('st').innerHTML=(s.clock?`<b>${s.time.slice(11,16)}</b>`:'clock not set yet')+(t?` &middot; <b>${t}</b> ${w.cond}, ${age(w.age)}`:w.status==='off'?'':cfg&&!cfg.locSet?' &middot; no location set':` &middot; weather: ${esc(w.status)}`);
     $('na').hidden=!s.nextAlarm;
     if(s.nextAlarm){const d=new Date(s.nextAlarm.slice(0,10)+'T00:00');$('na').innerHTML=s.ringing?'<b>Ringing</b>':`Alarm <b>${DL[d.getDay()].slice(0,3)} ${s.nextAlarm.slice(11,16)}</b>`}
+    $('room').textContent=s.room==null?'':`Right now the sensor says: ${s.room<15?'dark':s.room<85?'dim':'lit'} (${s.room}%).`;
+    if(told!==(told=String(s.notes||'')))reload();  // a price alert that went off is taken out of the list
     quotes={};s.quotes.forEach(q=>quotes[q.s]=q);drawPrices();
     $('upd').hidden=!UPD[s.update];$('upd').textContent=UPD[s.update]||'';$('upd').style.color=s.update==='failed'?'var(--bad)':'var(--acc)';
     $('sys').textContent=`Version ${s.fw} · ${s.ip} · ${s.ssid} (${s.rssi} dBm) · ${s.panel} screen · running for ${Math.floor(s.uptime/3600)} h ${Math.floor(s.uptime/60)%60} min · memory ${Math.round(s.heap/1024)} KB free (lowest ${Math.round(s.minHeap/1024)} KB)`;

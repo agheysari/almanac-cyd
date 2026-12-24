@@ -33,7 +33,7 @@ enum Act : uint8_t {
   A_NONE = 0, A_NAV, A_INFO, A_BACK, A_QUOTE, A_MPAGE,
   A_T_PRESET, A_T_ADD, A_T_MANUAL, A_T_HOUR, A_T_MIN, A_T_SEC, A_T_GO, A_T_CANCEL,
   A_AL_NEW, A_AL_EDIT, A_AL_TOGGLE, A_E_HOUR, A_E_MIN, A_E_DAY, A_E_SAVE, A_E_DELETE,
-  A_STOP, A_SNOOZE, A_AGAIN, A_BRIGHT, A_WIFI, A_CALIB, A_MISSED, A_CAL, A_CAL_STEP, A_CAL_NOW,
+  A_STOP, A_SNOOZE, A_AGAIN, A_BRIGHT, A_WIFI, A_CALIB, A_MISSED, A_CAL, A_CAL_STEP, A_CAL_NOW, A_CAL_DAY, A_NOTE,
 };
 
 static Col BG, CARD, LINE, TEXT, DIM, ACC, COOL, UP, DOWN, SUN, CLOUD;
@@ -385,6 +385,82 @@ static void marketCard(Canvas& c, Frame& f, int x, int Y, int W) {  // one ticke
   spark(c, q, x + 8, Y + 48, W - 16, 16, 1.6f, false);
 }
 
+// ---- notes: price alerts, rain and dates ----
+
+void notesUpdate(Frame& f) {
+  const Settings& s = *f.cfg;
+  f.nNotes = 0;
+  if (!f.clockOk) return;
+  auto add = [&](uint8_t kind, int arg) -> Note& {
+    Note& n = f.notes[f.nNotes++];
+    n.kind = kind;
+    n.arg = arg;
+    n.up = false;
+    return n;
+  };
+  char a[24];
+  for (int i = 0; s.has(SC_MARKETS) && i < MAX_TICKERS; i++) {
+    const PriceHit& h = f.hits[i];
+    if (!h.kind || !s.tickers[i].symbol[0]) continue;
+    Note& n = add(NT_PRICE, i);
+    n.up = h.kind == PH_ABOVE || (h.kind == PH_MOVE && h.value > 0);
+    if (h.kind == PH_MOVE) snprintf(a, sizeof(a), "%s %.1f%%", n.up ? "up" : "down", fabsf(h.value));
+    else {
+      strcpy(a, n.up ? "above " : "below ");
+      fmtPrice(a + 6, sizeof(a) - 6, h.value);
+    }
+    snprintf(n.text, sizeof(n.text), "%s %s", tickerName(s.tickers[i]), a);
+  }
+  time_t at;
+  int r = s.has(SC_WEATHER) && f.ms - f.wx.ts < WX_MAX_AGE_MS ? rainAhead(f.wx, f.now, s.rainPct, &at) : -1;
+  if (r >= 0) {
+    const uint8_t k = f.wx.hCond[r];
+    const char* what = k == CD_SNOW || (k == CD_COUNT && f.wx.hTemp[r] <= 0) ? "Snow" : k == CD_STORM ? "Thunderstorm" : "Rain";
+    if (at > f.now) {
+      fmtTime(a, sizeof(a), s, at);
+      snprintf(add(NT_RAIN, 0).text, sizeof(Note::text), "%s at %s, %d%%", what, a, f.wx.hRain[r]);
+    } else snprintf(add(NT_RAIN, 0).text, sizeof(Note::text), "%s soon, %d%%", what, f.wx.hRain[r]);
+  }
+  if (!s.has(MOD_CALENDAR) || s.dateDays < 0) return;
+  uint8_t in[MAX_DATES];
+  for (int i = 0; i < MAX_DATES; i++) {
+    const DateNote& d = s.dates[i];
+    // what comes every week or two is only worth a word on the day before
+    bool often = d.repeat == DR_WEEK || d.repeat == DR_2WEEKS;
+    int n = d.name[0] ? dateIn(d, f.tm, often && s.dateDays > 1 ? 1 : s.dateDays) : -1;
+    in[i] = n < 0 ? 255 : n;
+  }
+  for (int day = 0; day <= s.dateDays; day++)
+    for (int i = 0; i < MAX_DATES && f.nNotes < MAX_NOTES; i++) {
+      if (in[i] != day) continue;
+      char* t = add(NT_DATE, day).text;
+      if (day < 2) snprintf(t, sizeof(Note::text), "%s: %s", day ? "Tomorrow" : "Today", s.dates[i].name);
+      else snprintf(t, sizeof(Note::text), "%d days to %s", day, s.dates[i].name);
+    }
+}
+
+// One at a time, in the middle. y is the top of the letters.
+static void noteLine(Canvas& c, Frame& f, int y, int top) {
+  int i = f.ms / 6000 % f.nNotes;
+  const Note& n = f.notes[i];
+  int w = textWidth(F13, n.text);
+  if (w > 284) w = 284;
+  const int x = (SCR_W - w - 18) / 2 + 7;
+  if (n.kind == NT_RAIN) {  // a drop
+    c.disc(x, y + 7, 3.6f, COOL);
+    c.tri(x, y - 1, x - 3.3f, y + 5.5f, x + 3.3f, y + 5.5f, COOL);
+  } else if (n.kind == NT_PRICE) {
+    Col k = n.up ? UP : DOWN;
+    if (n.up) c.tri(x, y, x - 5.5f, y + 9, x + 5.5f, y + 9, k);
+    else c.tri(x, y + 10, x - 5.5f, y + 1, x + 5.5f, y + 1, k);
+  } else {  // a calendar page
+    c.roundRect(x - 5, y - 1, 11, 12, 2, ACC);
+    c.rect(x - 3, y + 3, 7, 6, BG);
+  }
+  c.textFit(F13, n.text, x + 11, y, 284, TEXT);
+  zone(c, 0, top, SCR_W, 28, A_NOTE, i);
+}
+
 static void home(Canvas& c, Frame& f) {
   const Settings& s = *f.cfg;
   char b[40], d[24];
@@ -454,7 +530,9 @@ static void home(Canvas& c, Frame& f) {
   uint8_t cards = scr & (1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_MARKETS);
   int tk[MAX_TICKERS];
   if (tickerList(s, tk) && !tickerList(s, tk, true)) cards &= ~(1 << SC_MARKETS);  // a list, but none of it for Home
-  const int Y0 = (cards ? 42 : scr == 1 << SC_HOME ? 96 : 79) - (f.timer->state == TM_IDLE ? 0 : 3);
+  // or higher still to make room for a note
+  const bool bar = f.timer->state != TM_IDLE, note = f.nNotes > 0;
+  const int Y0 = (cards ? 42 : scr == 1 << SC_HOME ? 96 : 79) - (note ? (bar ? 10 : 8) : bar ? 3 : 0);
   c.text(F98, b, x0, Y0, TEXT);
   if (sec) {
     char e[4];
@@ -462,14 +540,15 @@ static void home(Canvas& c, Frame& f) {
     c.text(F44, e, x0 + w + 6, Y0 + F98.cap - F44.cap, DIM);
   }
   if (half) c.text(F16, f.tm.tm_hour < 12 ? "am" : "pm", x0 + w + (sec ? 8 : 3), Y0 + (sec ? 2 : 60), DIM);
-  if (f.timer->state != TM_IDLE) {  // what is left of the timer
+  if (bar) {  // what is left of the timer
     c.roundRect(10, Y0 + 78, 300, 5, 2, CARD);
     int l = 300 * timerShare(f);
     c.roundRect(10, Y0 + 78, l < 5 ? 5 : l, 5, 2, f.timer->state == TM_PAUSE ? DIM : ACC);
   }
 
   // cards: three fill the width, two are wider, a single one is in the middle
-  const int Y = 128, H = 72, n = __builtin_popcount(cards), cw = n == 3 ? 96 : 148, pad = n == 3 ? 0 : 12, W = cw - 2 * pad;
+  const int Y = note && bar ? 132 : 128, H = 72, n = __builtin_popcount(cards), cw = n == 3 ? 96 : 148, pad = n == 3 ? 0 : 12, W = cw - 2 * pad;
+  if (note) noteLine(c, f, Y0 + (bar ? 86 : 79) + (cards ? 0 : 7), cards ? Y - 28 : Y0 + 80);
   int cx = (SCR_W - n * cw - (n - 1) * 8) / 2 + pad;  // left edge of the card's contents
   for (uint8_t i : s.cardOrder) {
     if (!(cards >> i & 1)) continue;
@@ -798,10 +877,20 @@ static void calendar(Canvas& c, Frame& f) {
   const Month m = monthAt(f.tm.tm_year + 1900, f.tm.tm_mon + gUi.month);
   struct tm t = {};
   t.tm_mon = m.month;
-  char b[24], n[12];
+  char b[64], n[12];
   strftime(n, sizeof(n), "%B", &t);
-  snprintf(b, sizeof(b), "%s %d", n, m.year);
-  c.text(F16, b, 160, 14, TEXT, CENTER);
+  if (gUi.day && gUi.day <= m.days) {  // what a marked day is
+    static const char* const WD[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    snprintf(b, sizeof(b), "%s %d %s", WD[(m.first + gUi.day - 1) % 7], gUi.day, n);
+    c.text(F13, b, 160, 6, DIM, CENTER);
+    int o = 0;
+    for (const DateNote& d : f.cfg->dates)
+      if (o < (int)sizeof(b) && dateOn(d, m.year, m.month, gUi.day)) o += snprintf(b + o, sizeof(b) - o, "%s%s", o ? ", " : "", d.name);
+    c.textFit(textWidth(F16, b) <= 182 ? F16 : F13, b, 160, 23, 182, ACC, CENTER);
+  } else {
+    snprintf(b, sizeof(b), "%s %d", n, m.year);
+    c.text(F16, b, 160, 14, TEXT, CENTER);
+  }
   zone(c, 68, 0, 184, 38, A_CAL_NOW);
   for (int d = -1; d <= 1; d += 2) {
     int x = d < 0 ? 8 : 256;
@@ -817,10 +906,30 @@ static void calendar(Canvas& c, Frame& f) {
     int k = m.first + i, x = 28 + k % 7 * 44, y = 72 + k / 7 * 24;
     bool today = gUi.month == 0 && i + 1 == f.tm.tm_mday;
     if (today) c.disc(x, y, 12.5f, ACC);
+    if (i + 1 == gUi.day) c.ring(x, y, 12.5f, 1.6f, today ? TEXT : ACC);
+    bool marked = false;
+    for (const DateNote& d : f.cfg->dates) marked |= dateOn(d, m.year, m.month, i + 1);
+    if (marked) c.disc(x + 15, y - 5, 2.6f, ACC);
     snprintf(b, sizeof(b), "%d", i + 1);
     c.text(F16, b, x, y - F16.cap / 2, today ? BG : k % 7 == 0 || k % 7 == 6 ? DIM : TEXT, CENTER);
   }
-  zone(c, 0, 42, SCR_W, 160, A_BACK);
+  zone(c, 0, 42, SCR_W, 160, A_CAL_DAY);
+}
+
+// The marked day under the finger, 0 = none
+static int dayAt(const Frame& f, int x, int y) {
+  const Month m = monthAt(f.tm.tm_year + 1900, f.tm.tm_mon + gUi.month);
+  int best = 0, far = 24 * 24;
+  for (int i = 0; i < m.days; i++) {
+    int k = m.first + i, dx = 28 + k % 7 * 44 - x, dy = 72 + k / 7 * 24 - y;
+    if (dx * dx + dy * dy >= far) continue;
+    for (const DateNote& d : f.cfg->dates)
+      if (dateOn(d, m.year, m.month, i + 1)) {
+        best = i + 1;
+        far = dx * dx + dy * dy;
+      }
+  }
+  return best;
 }
 
 // The time on screens without the icon bar
@@ -1094,7 +1203,7 @@ void uiNext(const Settings& s, uint8_t mask) {
   }
 }
 
-static void act(Frame& f, const Zone& z) {
+static void act(Frame& f, const Zone& z, int x, int y) {
   Settings& s = *f.cfg;
   Timer& t = *f.timer;
   Alarm& d = gUi.draft;
@@ -1109,9 +1218,33 @@ static void act(Frame& f, const Zone& z) {
       f.missed[0] = 0;
       break;
     case A_INFO: gUi.mode = MD_INFO; break;
-    case A_CAL: gUi.mode = MD_CAL; gUi.month = 0; break;
-    case A_CAL_STEP: if (abs(gUi.month + z.arg) <= 1200) gUi.month += z.arg; break;
-    case A_CAL_NOW: gUi.month = 0; break;
+    case A_CAL: gUi.mode = MD_CAL; gUi.month = gUi.day = 0; break;
+    case A_CAL_STEP: if (abs(gUi.month + z.arg) <= 1200) gUi.month += z.arg; gUi.day = 0; break;
+    case A_CAL_NOW: gUi.month = gUi.day = 0; break;
+    case A_CAL_DAY: {
+      int day = dayAt(f, x, y);
+      if (!day || day == gUi.day) gUi.mode = MD_SCREENS;
+      gUi.day = day;
+      break;
+    }
+    case A_NOTE: {
+      if (z.arg >= f.nNotes) break;
+      const Note& n = f.notes[z.arg];
+      if (n.kind == NT_RAIN) uiGo(SC_WEATHER);
+      else if (n.kind == NT_PRICE) {
+        uiGo(SC_MARKETS);
+        gUi.sel = n.arg;
+        gUi.mode = MD_QUOTE;
+        f.hits[n.arg].kind = PH_NONE;  // seen
+      } else {
+        int d = f.tm.tm_mday + n.arg;
+        Month m = monthAt(f.tm.tm_year + 1900, f.tm.tm_mon);
+        for (gUi.month = 0; d > m.days; m = monthAt(m.year, m.month + 1)) { d -= m.days; gUi.month++; }
+        gUi.day = d;
+        gUi.mode = MD_CAL;
+      }
+      break;
+    }
     case A_BACK: gUi.mode = MD_SCREENS; break;
     case A_QUOTE: gUi.sel = z.arg; gUi.mode = MD_QUOTE; break;
     case A_MPAGE: gUi.page++; break;
@@ -1166,7 +1299,7 @@ bool uiTapAt(Frame& f, int x, int y, bool held) {
     const Zone z = gZones[i];
     if (x < z.x || x >= z.x + z.w || y < z.y || y >= z.y + z.h) continue;
     if (held && !z.rep) return false;
-    act(f, z);
+    act(f, z, x, y);
     return true;
   }
   return false;

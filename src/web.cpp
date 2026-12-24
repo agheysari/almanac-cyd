@@ -4,6 +4,7 @@
 #include <WiFi.h>
 #include "app.h"
 #include "feeds.h"
+#include "light.h"
 #include "net.h"
 #include "panel.h"
 #include "rollback.h"
@@ -102,7 +103,14 @@ static void getStatus() {
   d["panel"] = panelName();
   d["frameMs"] = panelFrameUs() / 1000;
   d["screen"] = uiScreenName();
+  d["light"] = lightMv();
+  d["room"] = uiRoomLight();
+  JsonArray nt = d["notes"].to<JsonArray>();
+  for (int i = 0; const char* n = uiNote(i); i++) nt.add(n);
   d["reset"] = resetReason();
+  char id[5];
+  snprintf(id, sizeof(id), "%04X", (uint16_t)(ESP.getEfuseMac() >> 32));  // as in the name of its set-up network
+  d["board"] = id;
   d["touches"] = gTouchCount;
   JsonArray tl = d["lastTouches"].to<JsonArray>();  // newest first: [seconds ago, x, y, held ms]
   for (uint32_t i = 0; i < 6 && i < gTouchCount; i++) {

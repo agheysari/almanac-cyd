@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install Almanac</title>
+<meta name="description" content="Put the Almanac desk clock on a Cheap Yellow Display (ESP32-2432S028R) from your browser, over USB.">
+<!-- Made into the installer page by tools/release.py, with the firmware next to it. -->
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>
+:root{color-scheme:dark;--bg:#0a0f1e;--card:#161e36;--line:#2c3860;--txt:#f6f2e8;--dim:#a7b1d0;--acc:#ffb454}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main,footer{max-width:1040px;margin:0 auto;padding:0 20px}
+a{color:var(--acc)}
+h1{margin:0;font-size:clamp(34px,5vw,50px);line-height:1.08;letter-spacing:-.5px;text-wrap:balance}
+h2{margin:0 0 10px;font-size:23px;line-height:1.2}
+p{margin:12px 0;max-width:66ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:44px;align-items:center;padding:52px 0 56px}
+.board{background:linear-gradient(160deg,#ffd95a,#eeb41e);border-radius:16px;padding:20px 44px;box-shadow:0 22px 50px #0009,inset 0 0 0 1px #fff5;position:relative}
+.board::before,.board::after{content:"";position:absolute;top:14px;bottom:14px;width:15px;background:radial-gradient(circle at 50% 7px,var(--bg) 6px,#b88a10 6.6px 7.4px,#0000 8px),radial-gradient(circle at 50% calc(100% - 7px),var(--bg) 6px,#b88a10 6.6px 7.4px,#0000 8px)}
+.board::before{left:14px}.board::after{right:14px}
+.board img{display:block;width:100%;height:auto;border:7px solid #15171c;border-radius:5px}
+button{font:inherit;font-weight:650;cursor:pointer;border:0;border-radius:11px;padding:14px 26px;font-size:19px;background:var(--acc);color:#1b1306}
+button:hover{background:#ffc57c}
+button.plain{background:none;color:var(--acc);border:1px solid var(--line);font-size:16px;font-weight:500;padding:10px 18px}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.no{display:block;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:12px 16px;font-size:16px}
+.small{color:var(--dim);font-size:15px}
+.go{margin:26px 0 10px}
+ol{list-style:none;counter-reset:n;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px}
+ol li{counter-increment:n;border-top:2px solid var(--acc);padding-top:14px}
+ol b{display:block;font-size:18px;margin-bottom:4px}
+ol b::before{content:counter(n) ". "}
+section{padding:38px 0;border-top:1px solid var(--line)}
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.shots img{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,14em) minmax(0,1fr);gap:14px 28px}
+dt{font-weight:650}dd{margin:0;color:var(--dim)}
+code{background:var(--card);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere;color:var(--txt)}
+footer{padding-top:22px;padding-bottom:44px;border-top:1px solid var(--line);font-size:15px;color:var(--dim)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr);gap:30px;padding:32px 0 40px}.board{order:-1;padding:14px 34px}.board::before{left:9px}.board::after{right:9px}ol{grid-template-columns:minmax(0,1fr);gap:22px}dl{grid-template-columns:minmax(0,1fr);gap:2px}dd{margin-bottom:14px}.shots{gap:8px}}
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <div>
+    <h1>A desk clock for your Cheap Yellow Display</h1>
+    <p>Almanac shows the time, weather, sun and moon, alarms, a timer, a calendar and the markets. It needs Wi-Fi, but no account. Connect the board to this computer with a USB cable, and install it from here.</p>
+    <div class="go">
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate">Install Almanac {{VERSION}}</button>
+        <span slot="unsupported" class="no">This browser can't reach USB devices. Open this page in <b>Chrome</b>, <b>Edge</b> or <b>Firefox</b> on a computer.</span>
+        <span slot="not-allowed" class="no">Installing only works over a secure connection (https).</span>
+      </esp-web-install-button>
+    </div>
+    <p class="small">For the ESP32-2432S028R, 2.8 inch. It takes about two minutes and replaces what is on the board now.</p>
+  </div>
+  <div class="board"><img src="home.png" width="320" height="240" alt="Almanac's main screen: a large clock with a rain warning, and weather, sunrise and a share price below"></div>
+</div>
+
+<section>
+  <h2>How it goes</h2>
+  <ol>
+    <li><b>Connect and install</b>Use a USB cable that carries data. Press the button above, choose the port called <i>USB Serial</i> or <i>CH340</i>, then <i>Install</i>.</li>
+    <li><b>Choose your Wi-Fi</b>The board shows a network called <code>Almanac-XXXX</code>. Join it on your phone and pick your home Wi-Fi in the page that opens. It must be 2.4 GHz.</li>
+    <li><b>Set your place</b>Open <code>http://almanac.local</code>, choose your location and time zone, and save. Everything else is on that page too.</li>
+  </ol>
+</section>
+
+<section>
+  <div class="shots">
+    <img src="weather.png" width="320" height="240" alt="Weather now, for 24 hours and for five days">
+    <img src="timer-run.png" width="320" height="240" alt="A timer with 7:40 left">
+    <img src="markets.png" width="320" height="240" alt="Four symbols with small charts, prices and changes">
+  </div>
+</section>
+
+<section>
+  <h2>If something is in the way</h2>
+  <dl>
+    <dt>"Erase device?"</dt>
+    <dd>For a first install, tick it. If the board already runs Almanac, leave it empty: your settings and Wi-Fi stay.</dd>
+    <dt>No port to choose</dt>
+    <dd>Many cables only charge: try another one. On Windows the board needs the CH340 driver (CH341SER from wch-ic.com).</dd>
+    <dt>It can't connect</dt>
+    <dd>Hold the board's BOOT button while the installer is connecting, and close other programs that use the port.</dd>
+    <dt>Colours are very faded, or red and blue are swapped</dt>
+    <dd>Almanac finds out by itself which display chip a board has. If it got that wrong, install this one instead:
+      <p><esp-web-install-button manifest="manifest-st7789.json"><button slot="activate" class="plain">Install the ST7789 version</button><span slot="unsupported"></span><span slot="not-allowed"></span></esp-web-install-button></p></dd>
+    <dt>Almanac is on the board already</dt>
+    <dd>You don't need a cable. Download <code>almanac-{{VERSION}}.bin</code> from the <a href="https://github.com/agheysari/almanac-cyd/releases/latest">latest release</a> and upload it on the clock's settings page, under Device.</dd>
+  </dl>
+</section>
+</main>
+<footer>Free and open source, MIT licence: <a href="https://github.com/agheysari/almanac-cyd">github.com/agheysari/almanac-cyd</a>. The installer is <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>, loaded from unpkg.com. It writes to the board directly from your browser.</footer>
+</body>
+</html>

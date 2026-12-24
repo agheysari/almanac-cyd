@@ -22,6 +22,19 @@ const char* condName(uint8_t c) {
   return c < CD_COUNT ? N[c] : "?";
 }
 
+int rainAhead(const Weather& w, time_t now, int pct, time_t* at) {
+  if (!w.ts || !pct || (w.cond >= CD_DRIZZLE && w.cond < CD_COUNT)) return -1;
+  for (int i = 0; i < w.nHours; i++) {
+    time_t end = w.hour0 + i * 3600, start = end - 3600;
+    if (end <= now) continue;
+    if (start - now > RAIN_AHEAD_S) break;
+    if (w.hRain[i] < pct) continue;
+    if (at) *at = start;
+    return i;
+  }
+  return -1;
+}
+
 void fmtPrice(char* b, int n, float v) {
   float a = fabsf(v);
   if (a >= 9999.5f) {
@@ -34,6 +47,33 @@ void fmtPrice(char* b, int n, float v) {
   } else snprintf(b, n, a < 1 && a > 0 ? "%.4f" : "%.2f", v);
 }
 
+bool priceCheck(PriceAlert& a, PriceHit& h, const Quote& q, time_t now) {
+  if (!q.ts || q.price <= 0) return false;
+  if (h.kind == PH_MOVE && q.today && q.start > h.day) h.kind = PH_NONE;  // yesterday's news
+  if (a.above > 0 && q.price >= a.above) {
+    h.kind = PH_ABOVE;
+    h.value = a.above;
+    a.above = 0;
+    return true;
+  }
+  if (a.below > 0 && q.price <= a.below) {
+    h.kind = PH_BELOW;
+    h.value = a.below;
+    a.below = 0;
+    return true;
+  }
+  float p = quotePct(q);
+  // only a move of today: before the first trade it is still yesterday's, at the weekend Friday's
+  if (a.move <= 0 || fabsf(p) < a.move || !q.today || now < q.start || now > q.end + 1800) return false;
+  if (h.day == q.start && a.move <= h.move) return false;
+  h.day = q.start;
+  h.move = a.move;
+  if (h.kind == PH_ABOVE || h.kind == PH_BELOW) return false;  // nobody has seen that yet, and it says more
+  h.kind = PH_MOVE;
+  h.value = p;
+  return true;
+}
+
 // ---- calendar ----
 
 Month monthAt(int y, int m) {
@@ -44,6 +84,37 @@ Month monthAt(int y, int m) {
   bool leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
   int v = m < 2 ? y - 1 : y;  // Sakamoto's weekday rule
   return {y, m, DAYS[m] + (m == 1 && leap), (v + v / 4 - v / 100 + v / 400 + SHIFT[m] + 1) % 7};
+}
+
+static long dayNumber(int y, int m, int d) {  // days since 1 March of year 0; m 0..11
+  if (m < 2) y--;
+  return 365L * y + y / 4 - y / 100 + y / 400 + (153 * ((m + 10) % 12) + 2) / 5 + d - 1;
+}
+
+bool dateOn(const DateNote& n, int y, int m, int d) {
+  if (!n.name[0]) return false;
+  // the 31st in a short month, or 29 February: on the last day
+  int len = monthAt(y, m).days, day = n.day < len ? n.day : len;
+  if (n.repeat == DR_YEAR) return m == n.month - 1 && d == day;
+  long k = dayNumber(y, m, d) - dayNumber(n.year, n.month - 1, n.day);
+  switch (n.repeat) {
+    case DR_WEEK: return k >= 0 && k % 7 == 0;
+    case DR_2WEEKS: return k >= 0 && k % 14 == 0;
+    case DR_MONTH: return k >= 0 && d == day;
+    default: return k == 0;
+  }
+}
+
+int dateIn(const DateNote& n, const struct tm& t, int max) {
+  Month m = monthAt(t.tm_year + 1900, t.tm_mon);
+  for (int i = 0, d = t.tm_mday; i <= max; i++, d++) {
+    if (d > m.days) {
+      m = monthAt(m.year, m.month + 1);
+      d = 1;
+    }
+    if (dateOn(n, m.year, m.month, d)) return i;
+  }
+  return -1;
 }
 
 // ---- alarms ----
@@ -167,6 +238,17 @@ bool Timer::done(uint32_t ms) {
   if (state != TM_RUN || left(ms)) return false;
   state = TM_IDLE;
   return true;
+}
+
+float roomLight(float mv, float backlight) {
+  // The sensor and a 1 M resistor side by side, below another 1 M at 3.3 V. In
+  // microsiemens it goes up evenly with the light: 0.6 in a very dim room, and
+  // the screen at full brightness adds 1.2.
+  if (mv < 1) mv = 1;
+  float g = (3300 - mv) / mv - 1 - 0.005f * backlight;
+  const float DARK = 0.3f, LIT = 10;
+  if (g <= DARK) return 0;
+  return g >= LIT ? 1 : logf(g / DARK) / logf(LIT / DARK);
 }
 
 bool hourIn(int h, int from, int to) {

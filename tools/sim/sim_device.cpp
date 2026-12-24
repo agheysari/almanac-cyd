@@ -33,6 +33,9 @@ void panelBacklight(uint8_t v) { sLight = v; }
 static int sDraws = 0;
 void panelDraw(DrawFn fn) { sLast = fn; sDraws++; }
 void panelCapture(DrawFn, void (*)(const uint8_t*, size_t)) {}
+// The light sensor: what falls on it from the room and from the screen
+static float sRoomG = 50, sOwnG = 0.0047f;
+int lightMv() { return max(142.0f, 3300 / (sRoomG + sOwnG * sLight + 2)); }
 bool touchRaw(int& x, int& y) { x = sRawX; y = sRawY; return sDown; }
 
 static void snap(const char* name) {
@@ -403,5 +406,133 @@ extern "C" void sim_hour() {
   check(hour(15) == 1, "in a zone with half hours");
   setenv("TZ", "EST5EDT,M3.2.0,M11.1.0", 1);
   tzset();
+  gDevice = false;
+}
+
+// Price alerts: sound, quiet hours, saving, and a list that changes
+extern "C" void sim_prices() {
+  gDevice = true;
+  configDefaults(gCfg);
+  gCfg.nightClock = gCfg.nightDim = false;
+  uiGo(SC_HOME);
+  clockTo(11, 0, 10);
+  time_t now = time(nullptr);
+  Quote& q = gFeeds.q[0];
+  for (Quote& x : gFeeds.q) x.ts = 0;
+  q.ts = 1; q.price = 700; q.prev = 698; q.start = now - 5400; q.end = now + 18000; q.today = true;
+  sTune = TUNE_OFF;
+  sSaves = 0;
+  gCfg.alerts[0] = {701, 0, 2};
+  run(5);
+  check(sTune == TUNE_OFF && !uiNote(0), "nothing yet");
+  q.price = 701.5f;
+  run(3);
+  check(sTune == TUNE_PRICE && uiNote(0) && !strcmp(uiNote(0), "SPY above 701.00") && !gCfg.alerts[0].above, "a price is reached: %s", uiNote(0));
+  check(sSaves == 1, "and saved as done: %d", sSaves);
+  sTune = TUNE_OFF;
+  run(60);
+  check(sTune == TUNE_OFF && uiNote(0), "sounds once, stays on Home");
+  Ticker was[MAX_TICKERS];  // it moves down in the list
+  memcpy(was, gCfg.tickers, sizeof(was));
+  std::swap(gCfg.tickers[0], gCfg.tickers[2]);
+  uiTickersMoved(was);
+  run(1);
+  check(uiNote(0) && !strcmp(uiNote(0), "SPY above 701.00") && sHits[2].kind && !sHits[0].kind, "moves with its symbol");
+  memcpy(gCfg.tickers, was, sizeof(was));
+  Ticker other[MAX_TICKERS];
+  memcpy(other, was, sizeof(was));
+  std::swap(other[0], other[2]);
+  uiTickersMoved(other);
+  run(1);
+  uiGo(SC_HOME);
+  press(160, 114);
+  check(gUi.mode == MD_QUOTE && gUi.sel == 0 && !uiNote(0), "a tap opens the chart");
+  uiGo(SC_HOME);
+  // at night: no sound, but it is there in the morning
+  clockTo(23, 0, 10);
+  q.price = 720;  // +3.2 %
+  q.start = time(nullptr) - 3600; q.end = q.start + 86000;
+  sTune = TUNE_OFF;
+  sSaves = 0;
+  run(5);
+  check(sTune == TUNE_OFF && uiNote(0) && !strcmp(uiNote(0), "SPY up 3.2%") && !sSaves, "quiet at night: %s", uiNote(0));
+  clockTo(8, 0, 10, 25);
+  run(5);
+  check(uiNote(0) && sTune == TUNE_OFF, "still there in the morning");
+  // while an alarm rings the sound is the alarm's
+  setAlarm(0, 9, 0, 0, "Up");
+  clockTo(8, 59, 58, 25);
+  run(4);
+  check(uiRinging(), "alarm");
+  gCfg.alerts[0].below = 730;
+  run(3);
+  check(sTune == TUNE_ALARM && sHits[0].kind == PH_BELOW, "the alarm keeps its sound");
+  press(250, 200);
+  gCfg.modules = MOD_ALL & ~(1 << SC_MARKETS);
+  run(3);
+  check(!uiNote(0), "gone with the module");
+  gCfg.modules = MOD_ALL;
+  q.ts = 0;
+  gDevice = false;
+}
+
+// Brightness that follows the room, with the screen's own light falling on the sensor
+extern "C" void sim_light() {
+  gDevice = true;
+  configDefaults(gCfg);
+  gCfg.nightClock = gCfg.nightDim = false;
+  gCfg.idleMode = IDLE_STAY;
+  uiGo(SC_HOME);
+  clockTo(12, 0, 30);
+  sRoomG = 0;
+  run(5);
+  check(sLight == gCfg.brightness, "off: always the same");
+  gCfg.autoBright = true;
+  int last = 0;
+  // boards differ in how much of their own light they see; rooms from pitch dark to sunny
+  for (float own : {0.003f, 0.0047f, 0.0055f, 0.008f}) {
+    sOwnG = own;
+    last = 0;
+    for (float g : {0.0f, 0.1f, 0.65f, 2.0f, 5.0f, 15.0f, 100.0f}) {
+      sRoomG = g;
+      run(20);
+      int lo = 255, hi = 0;
+      for (int i = 0; i < 20; i++) { run(1); lo = min(lo, sLight); hi = max(hi, sLight); }
+      check(hi - lo <= 1, "own %d, room %d: goes up and down, %d to %d", (int)(own * 10000), (int)(g * 100), lo, hi);
+      check(hi >= last, "own %d: darker in a lighter room, %d after %d", (int)(own * 10000), hi, last);
+      if (g == 0) check(hi <= 40 + 70, "own %d: %d in the dark", (int)(own * 10000), hi);
+      if (g == 0 && own < 0.0055f) check(hi == 40, "own %d: %d in the dark", (int)(own * 10000), hi);
+      if (g >= 15) check(hi == gCfg.brightness, "full in a lit room: %d", hi);
+      last = hi;
+    }
+    for (float g : {2.0f, 0.0f}) { sRoomG = g; run(20); }
+    check(own > 0.0055f || sLight == 40, "own %d: dark again: %d", (int)(own * 10000), sLight);
+  }
+  sOwnG = 0.0047f;
+  sRoomG = 100;
+  run(10);
+  int step = 0, was = sLight, n = 0;
+  sRoomG = 0;
+  for (; n < 1000 && sLight != 40; n++) {  // the light goes out
+    run(0.05f);
+    step = max(step, abs(sLight - was));
+    was = sLight;
+  }
+  check(step <= 10 && n > 20 && n < 200, "no jumps: %d, after %d steps", step, n);
+  gCfg.brightness = 120;
+  gCfg.darkBrightness = 200;
+  run(10);
+  check(sLight == 120, "never brighter than in a lit room: %d", sLight);
+  gCfg.darkBrightness = 20;
+  gUi.mode = MD_INFO;
+  run(1);
+  check(sLight == 120, "the settings screen shows what is set");
+  gUi.mode = MD_SCREENS;
+  gCfg.nightDim = gCfg.nightClock = true;
+  clockTo(23, 0, 0);
+  run(30);
+  check(gUi.mode == MD_NIGHT && sLight == gCfg.nightBrightness, "the night goes first: %d", sLight);
+  gUi.mode = MD_SCREENS;
+  gCfg.autoBright = false;
   gDevice = false;
 }

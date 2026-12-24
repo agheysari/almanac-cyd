@@ -21,7 +21,10 @@ void configDefaults(Settings& s) {
   }
   s.homeTickers = 0xFF;
   s.quoteMin = 2;
+  s.dateDays = 3;
+  s.rainPct = 50;
   s.brightness = 200;
+  s.darkBrightness = 40;
   s.colorStrength = s.warmth = 50;
   s.nightDim = s.nightClock = true;
   s.nightFrom = 22;
@@ -64,9 +67,22 @@ void configToJson(const Settings& s, JsonObject o, bool secrets) {
     if (!t.symbol[0]) continue;
     JsonObject x = tk.add<JsonObject>();
     x["s"] = t.symbol; x["n"] = t.name; x["home"] = s.onHome(i);
+    const PriceAlert& a = s.alerts[i];
+    if (a.above > 0) x["above"] = a.above;
+    if (a.below > 0) x["below"] = a.below;
+    if (a.move > 0) x["move"] = a.move;
   }
+  JsonArray dt = o["dates"].to<JsonArray>();
+  for (const DateNote& n : s.dates) {
+    if (!n.name[0]) continue;
+    JsonObject x = dt.add<JsonObject>();
+    x["d"] = n.year * 10000L + n.month * 100 + n.day; x["r"] = n.repeat; x["n"] = n.name;
+  }
+  o["dateDays"] = s.dateDays;
+  o["rainPct"] = s.rainPct;
   o["quoteMin"] = s.quoteMin;
   o["theme"] = s.theme; o["brightness"] = s.brightness;
+  o["autoBright"] = s.autoBright; o["darkBrightness"] = s.darkBrightness;
   o["colorStrength"] = s.colorStrength; o["warmth"] = s.warmth;
   o["nightDim"] = s.nightDim; o["nightClock"] = s.nightClock;
   o["nightFrom"] = s.nightFrom; o["nightTo"] = s.nightTo; o["nightBrightness"] = s.nightBrightness;
@@ -181,6 +197,8 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
   if (o["tickers"].is<JsonArrayConst>()) {
     Ticker t[MAX_TICKERS];
     memset(t, 0, sizeof(t));
+    PriceAlert al[MAX_TICKERS];
+    memset(al, 0, sizeof(al));
     uint8_t home = 0xFF;  // on, unless it says otherwise
     int i = 0;
     for (JsonObjectConst x : o["tickers"].as<JsonArrayConst>()) {
@@ -192,6 +210,9 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
       if (!l) continue;
       str(x["n"], t[i].name, sizeof(t[i].name));
       if (!(x["home"] | true)) home &= ~(1 << i);
+      num(x["above"], al[i].above, 0, 1e9);
+      num(x["below"], al[i].below, 0, 1e9);
+      num(x["move"], al[i].move, 0, 1000);
       i++;
     }
     if (memcmp(t, s.tickers, sizeof(t))) {
@@ -200,10 +221,40 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
     }
     ch(home != s.homeTickers);  // the prices stay
     s.homeTickers = home;
+    ch(memcmp(al, s.alerts, sizeof(al)) != 0);
+    memcpy(s.alerts, al, sizeof(al));
   }
+  if (o["dates"].is<JsonArrayConst>()) {
+    DateNote n[MAX_DATES];
+    memset(n, 0, sizeof(n));
+    int i = 0;
+    for (JsonObjectConst x : o["dates"].as<JsonArrayConst>()) {
+      if (i >= MAX_DATES) break;
+      long d = x["d"] | 0L;
+      int y = d / 10000, m = d / 100 % 100;
+      if (y < 1900 || y > 2199 || m < 1 || m > 12 || d % 100 < 1 || d % 100 > monthAt(y, m - 1).days) continue;
+      if (!str(x["n"], n[i].name, sizeof(n[i].name))) continue;  // no name
+      n[i].year = y;
+      n[i].month = m;
+      n[i].day = d % 100;
+      num(x["r"], n[i].repeat, 0, DR_COUNT - 1);
+      i++;
+    }
+    bool same = true;
+    for (int k = 0; k < MAX_DATES; k++) {
+      const DateNote &p = n[k], &q = s.dates[k];
+      same &= p.year == q.year && p.month == q.month && p.day == q.day && p.repeat == q.repeat && !strcmp(p.name, q.name);
+    }
+    if (!same) memcpy(s.dates, n, sizeof(n));
+    ch(!same);
+  }
+  ch(num(o["dateDays"], s.dateDays, -1, 30));
+  ch(num(o["rainPct"], s.rainPct, 0, 100));
   ch(num(o["quoteMin"], s.quoteMin, 1, 60));
   ch(num(o["theme"], s.theme, 0, 5));
   ch(num(o["brightness"], s.brightness, 5, 255), CHG_DISPLAY);
+  ch(flag(o["autoBright"], s.autoBright));
+  ch(num(o["darkBrightness"], s.darkBrightness, 5, 255));
   ch(num(o["colorStrength"], s.colorStrength, 0, 100));
   ch(num(o["warmth"], s.warmth, 0, 100));
   ch(flag(o["nightDim"], s.nightDim));

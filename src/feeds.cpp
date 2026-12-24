@@ -12,7 +12,7 @@ void weatherUrl(char* b, size_t n, float lat, float lon) {
   snprintf(b, n,
            "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f"
            "&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,"
-           "wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability&forecast_hours=%d"
+           "wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,precipitation_probability,weather_code&forecast_hours=%d"
            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=%d"
            "&timeformat=unixtime&timezone=auto", lat, lon, WX_HOURS, WX_DAYS);
 }
@@ -36,12 +36,13 @@ bool weatherParse(const JsonDocument& d, Weather& w) {
   w.gust = num(c["wind_gusts_10m"], 0);
   w.dir = num(c["wind_direction_10m"], 0);
   JsonObjectConst h = d["hourly"];
-  JsonArrayConst ht = h["temperature_2m"], hr = h["precipitation_probability"];
+  JsonArrayConst ht = h["temperature_2m"], hr = h["precipitation_probability"], hc = h["weather_code"];
   w.hour0 = h["time"][0] | 0L;
   for (JsonVariantConst v : ht) {
     if (w.nHours >= WX_HOURS || !v.is<float>()) break;  // a gap ends the chart
     w.hTemp[w.nHours] = v;
     w.hRain[w.nHours] = hr[w.nHours] | 0;
+    w.hCond[w.nHours] = hc[w.nHours].is<int>() ? condFromWmo(hc[w.nHours]) : CD_COUNT;
     w.nHours++;
   }
   JsonObjectConst y = d["daily"];
@@ -122,6 +123,7 @@ int quotesParse(const JsonDocument& d, const Ticker* t, Quote* out, uint32_t ts)
       i++;
     }
     // before the first trade of the day the points are yesterday's: draw those full width
+    q.today = q.n && first >= q.start;
     q.span = 1;
     if (q.end > q.start && first >= q.start && last > first) q.span = (float)(last - q.start) / (q.end - q.start);
     if (q.span > 1) q.span = 1;

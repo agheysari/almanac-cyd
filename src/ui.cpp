@@ -1,6 +1,7 @@
 #include "ui.h"
 #include <WiFi.h>
 #include "app.h"
+#include "light.h"
 #include "net.h"
 #include "panel.h"
 #include "screens.h"
@@ -14,6 +15,7 @@ static AlarmWatch sWatch;
 static uint32_t sLastTouch = 0, sLastRotate = 0, sRingStart = 0, sSaveAt = 0;
 static bool sDirty = true, sMask = false;
 static char sMissed[20] = "";
+static PriceHit sHits[MAX_TICKERS];
 
 static uint32_t tzHash() {
   uint32_t h = 5381;
@@ -28,6 +30,7 @@ static void refreshFrame() {
   f.cfg = &gCfg;
   f.timer = &sTimer;
   f.missed = sMissed;
+  f.hits = sHits;
   f.ms = millis();
   f.now = time(nullptr);
   f.clockOk = f.now > CLOCK_VALID;
@@ -51,6 +54,7 @@ static void refreshFrame() {
   f.wxFailed = gFeeds.wxFailed;
   f.quoteFailed = gFeeds.quoteFailed;
   unlockData();
+  notesUpdate(f);
 }
 
 static void draw(Canvas& c) { drawFrame(c, f); }
@@ -178,7 +182,61 @@ static void checkHour() {
   soundPlay(TUNE_HOUR);
 }
 
+// After the alarms too: the sound is theirs first. The note on Home stays until it is tapped.
+static void checkPrices() {
+  static uint32_t last = 0;
+  if (millis() - last < 1000) return;
+  last = millis();
+  time_t now = time(nullptr);
+  if (now < CLOCK_VALID) return;
+  if (!gCfg.has(SC_MARKETS)) {
+    for (PriceHit& h : sHits) h.kind = PH_NONE;
+    return;
+  }
+  bool hit = false;
+  lockData();
+  for (int i = 0; i < MAX_TICKERS; i++)
+    if (gCfg.tickers[i].symbol[0] && priceCheck(gCfg.alerts[i], sHits[i], gFeeds.q[i], now)) {
+      hit = true;
+      if (sHits[i].kind != PH_MOVE) saveSoon();  // that price has done its work
+    }
+  unlockData();
+  if (!hit) return;
+  sDirty = true;
+  struct tm t;
+  localtime_r(&now, &t);
+  if (!f.ring && !hourIn(t.tm_hour, gCfg.nightFrom, gCfg.nightTo)) soundPlay(TUNE_PRICE);
+}
+
 // ---- light ----
+
+static float sOwn = 0;  // the screen's own light, as slow to change as the sensor's reading
+
+int uiRoomLight() { return (int)lroundf(roomLight(lightMv(), sOwn) * 100); }
+
+// The brightness for the light in the room. It moves slowly, and small changes don't count.
+static uint8_t roomBrightness(int shown) {
+  static uint32_t at = 0;
+  static float cur = -1, goal = 0;
+  static uint8_t b0 = 0, d0 = 0;
+  uint32_t now = millis();
+  if (cur >= 0 && now - at < 50) return lroundf(cur);
+  float k = cur < 0 ? 1 : min((now - at) / 1000.0f, 1.0f);
+  at = now;
+  sOwn += (shown - sOwn) * k;
+  if (!gCfg.autoBright) return lroundf(cur = gCfg.brightness);
+  if (!f.ring) {  // the pulsing light would only confuse it
+    const float hi = gCfg.brightness, lo = min(gCfg.darkBrightness, gCfg.brightness);
+    float want = lo + (hi - lo) * roomLight(lightMv(), sOwn);
+    bool set = b0 != gCfg.brightness || d0 != gCfg.darkBrightness;
+    const bool end = want == hi || want == lo;  // all the way, not just nearly
+    if (set || end || fabsf(want - goal) > 3 + (hi - lo) * 0.06f) goal = want;
+    b0 = gCfg.brightness;
+    d0 = gCfg.darkBrightness;
+  }
+  cur += (goal - cur) * k;
+  return lroundf(cur);
+}
 
 static void lights() {
   bool on = f.ring && (millis() / 300 & 1) && gCfg.led;
@@ -189,14 +247,16 @@ static void lights() {
     digitalWrite(PIN_LED_G, on ? LOW : HIGH);
   }
   bool dim = nightHours() && gCfg.nightDim;
-  uint8_t v = gCfg.brightness;
+  static uint8_t shown = 0;
+  uint8_t v = roomBrightness(shown);
+  if (gUi.mode == MD_INFO) v = gCfg.brightness;  // its buttons are for that one
   if (f.ring == RK_TIMER) {  // a slow pulse; squared, because the eye sees small changes better in the dark
     float p = 0.5f + 0.5f * cosf((millis() - sRingStart) % 1500 * (2 * PI_F / 1500));
     v = 20 + (max<uint8_t>(v, 200) - 20) * p * p;
   } else if (f.ring) v = max<uint8_t>(v, 180);
   else if (gUi.mode == MD_NIGHT || (dim && !gCfg.nightClock && millis() - sLastTouch > 20000)) v = dim ? gCfg.nightBrightness : v;
   else if (dim) v = min<int>(v, max<int>(gCfg.nightBrightness * 3, 60));  // awake, but not dazzling
-  panelBacklight(v);
+  panelBacklight(shown = v);
 }
 
 // ---- idle ----
@@ -286,6 +346,12 @@ void uiButton() {
 }
 
 void uiTickersMoved(const Ticker* was) {
+  PriceHit old[MAX_TICKERS];
+  memcpy(old, sHits, sizeof(old));
+  memset(sHits, 0, sizeof(sHits));
+  for (int i = 0; i < MAX_TICKERS; i++)
+    for (int j = 0; gCfg.tickers[i].symbol[0] && j < MAX_TICKERS; j++)
+      if (!strcmp(gCfg.tickers[i].symbol, was[j].symbol)) { sHits[i] = old[j]; break; }
   if (gUi.mode != MD_QUOTE) return;
   for (int i = 0; i < MAX_TICKERS; i++)
     if (!strcmp(gCfg.tickers[i].symbol, was[gUi.sel].symbol)) { gUi.sel = i; return; }
@@ -304,6 +370,7 @@ const char* uiScreenName() {
 }
 time_t uiNextAlarm() { return f.snoozeAt ? f.snoozeAt : f.nextAlarm; }
 int uiTimerLeft() { return sTimer.state == TM_IDLE ? -1 : (int)(sTimer.left(millis()) / 1000); }
+const char* uiNote(int i) { return i < f.nNotes ? f.notes[i].text : nullptr; }
 bool uiRinging() { return f.ring != RK_NONE; }
 
 // ---- main ----
@@ -325,6 +392,7 @@ void uiLoop() {
   checkModules();
   checkAlarms();
   checkHour();
+  checkPrices();
   idle();
   if (sSaveAt && millis() - sSaveAt > 1500) uiSaveNow();
   time_t now = time(nullptr);

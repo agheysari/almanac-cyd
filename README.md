@@ -2,12 +2,15 @@
 
 **A desk clock that also knows the weather, the sun and moon, your alarms and the markets.** Almanac is firmware for the ESP32-2432S028R ("Cheap Yellow Display", 2.8" 320×240 touch screen). It needs Wi-Fi, but no account and no API key.
 
+**[Install it from your browser](https://agheysari.github.io/almanac-cyd/)** with a USB cable. Nothing to build.
+
 <p align="center">
-  <img src="docs/images/home.png" width="48%" alt="Home screen: a large clock, with weather, sunrise and a share price below">
+  <img src="docs/images/home.png" width="48%" alt="Home screen: a large clock with a rain warning, and weather, sunrise and a share price below">
   <img src="docs/images/weather.png" width="48%" alt="Weather screen: now, the next 24 hours and five days">
 </p>
 
 - **Clock** with the next alarm, the weather, the next sunrise or sunset, and your watchlist in turn. It can beep on the hour.
+- **What is coming:** a line on Home warns of rain or snow, counts down to birthdays and holidays, and tells when a price is reached.
 - **Weather** for the next 24 hours and five days.
 - **Sun and moon:** where the sun is now, sunrise, sunset, twilight, and the moon as it looks tonight.
 - **Timer** with quick buttons or any time you set, and **five alarms** with weekdays, snooze and a rising sound.
@@ -34,7 +37,17 @@ A large clock with today's weather, the next sunrise or sunset, and your watchli
 
 While a timer runs, a bar under the clock shows how much is left. It turns grey when the timer is paused.
 
+When there is something to tell, there is a line above the cards. Several take turns. Tap it to open the screen it belongs to.
+
+- **Rain, snow or a thunderstorm** in the next 12 hours, with its chance. You choose from which chance.
+- **Price alerts:** a symbol is above or below a price you set, or has moved by some percent today. Two soft notes play, except in the night hours, and the line stays until you tap it. A price goes off once; a move comes at most once a day.
+- **Dates:** "3 days to Mum's birthday". Weekly ones, like bin days, are shown from the day before.
+
 <br clear="right">
+
+| A price alert | A date |
+|:---:|:---:|
+| <img src="docs/images/note-price.png" width="400" alt="Home with the line: SPY above 750.00"> | <img src="docs/images/note-date.png" width="400" alt="Home with the line: 3 days to Mum's birthday"> |
 
 ### Weather
 
@@ -54,9 +67,9 @@ Where the sun is now, sunrise, sunset and twilight, and the moon as it looks ton
 
 ### Calendar
 
-<img src="docs/images/calendar.png" width="420" align="right" alt="A month with today circled, and arrows to change the month">
+<img src="docs/images/calendar.png" width="420" align="right" alt="A month with dots at some days, the name of the chosen one at the top, and arrows to change the month">
 
-Tap the date on Home. The arrows change the month, and tapping the month's name comes back to this one. Tap the days to close it.
+Tap the date on Home. The arrows change the month, and tapping the month's name comes back to this one. Your birthdays, holidays and bin days have a dot: tap one to see its name. Tap any other day to close the calendar.
 
 <br clear="right">
 
@@ -135,6 +148,10 @@ Weather, Sun and moon, Timer, Alarms, Calendar and Markets can each be switched 
 
 ## Install
 
+**From your browser:** open the [installer page](https://agheysari.github.io/almanac-cyd/) in Chrome, Edge or Firefox on a computer, connect the board over USB and follow the steps. Then go on with step 3 below.
+
+**Or build it yourself:**
+
 1. Install [Git](https://git-scm.com/downloads), which the build uses to fetch a library, and [PlatformIO](https://platformio.org/): the VS Code extension, or `pip install platformio`.
 2. Download this project (**Code → Download ZIP** at the top of the page, or `git clone`), connect the board over USB, and run this in the project folder:
 
@@ -147,13 +164,13 @@ Weather, Sun and moon, Timer, Alarms, Calendar and Markets can each be switched 
 3. The screen shows a Wi-Fi network called `Almanac-XXXX`. Join it on your phone and choose your home Wi-Fi in the page that opens.
 4. Open `http://almanac.local` on a phone or PC. Set your **location**, check the **time zone** and save.
 
-**If the board runs SkyRadar now** (my flight radar for the same board), no cable is needed: upload Almanac's `firmware.bin` on SkyRadar's settings page. Almanac takes over the Wi-Fi, location, time zone, touch calibration and display settings on its first start. SkyRadar's own settings stay on the board, so you can go back by uploading SkyRadar's `firmware.bin` on Almanac's settings page.
+**If the board runs SkyRadar now** (my flight radar for the same board), no cable is needed: upload `almanac-….bin` from the [latest release](https://github.com/agheysari/almanac-cyd/releases/latest) on SkyRadar's settings page. Almanac takes over the Wi-Fi, location, time zone, touch calibration and display settings on its first start. SkyRadar's own settings stay on the board, so you can go back by uploading SkyRadar's `firmware.bin` on Almanac's settings page.
 
 ## Settings page
 
 Open `http://almanac.local`, or the address behind the icon at the top right of Home. Changes work as soon as you save; only a new address needs a restart.
 
-<p align="center"><img src="docs/images/settings.jpg" width="800" alt="Settings page: live picture of the screen, modules, order of tiles and icons, clock, watchlist and themes"></p>
+<p align="center"><img src="docs/images/settings.jpg" width="800" alt="Settings page: live picture of the screen, modules, dates and watchlist"></p>
 
 <img src="docs/images/settings-phone.jpg" width="260" align="right" alt="Settings page on a phone">
 
@@ -162,15 +179,16 @@ Open `http://almanac.local`, or the address behind the icon at the top right of 
 - **Order on the screen:** drag the tiles on Home and the icons at the bottom into the order you like.
 - **Alarms and sound:** time, days, name, snooze length, volume, a beep every hour (off, by day, or day and night), and sound tests.
 - **Location:** search or coordinates, and the time zone.
-- **Clock and weather:** 12 or 24 hours, seconds on Home, the time on every screen, °C or °F, wind in km/h, mph, kt or m/s, and the four timer buttons.
-- **Markets:** the watchlist and its order, which symbols take turns on Home, and how often prices are updated. With none ticked, Home has no Markets card.
-- **Look:** theme, brightness, colour strength and warmth.
+- **Clock and weather:** 12 or 24 hours, seconds on Home, the time on every screen, °C or °F, wind in km/h, mph, kt or m/s, the rain warning, and the four timer buttons.
+- **Dates:** up to 16, once or every week, two weeks, month or year, and how many days before Home shows them.
+- **Markets:** the watchlist and its order, which symbols take turns on Home, and how often prices are updated, and price alerts. With none ticked, Home has no Markets card.
+- **Look:** theme, brightness, colour strength and warmth. The brightness can follow the light in the room, between a setting for a lit room and one for a dark room. The board's sensor is simple: it can't tell a lit room from a sunny one.
 - **When nobody touches it:** stay, go to Home, or change screens in turn; night hours.
-- **Device:** turn the screen 180°, invert colours, address, page password, touch calibration, restart, firmware update.
+- **Device:** turn the screen 180°, invert colours, address, page password, touch calibration, restart, firmware update, and a **settings file** to save everything and load it back, or onto a second board. The file has your location in it, but not the password or the Wi-Fi.
 
 <br clear="right">
 
-<p align="center"><img src="docs/images/settings-more.jpg" width="800" alt="Settings page: location with a map, night hours, and device settings"></p>
+<p align="center"><img src="docs/images/settings-more.jpg" width="800" alt="Settings page: location with a map, clock and weather, night hours, device settings and the settings file"></p>
 
 The page has no password until you set one, so anyone on your Wi-Fi can change settings and upload firmware. It uses plain HTTP: use it only on a network you trust, and don't open it to the internet.
 
@@ -190,7 +208,7 @@ The page has no password until you set one, so anyone on your Wi-Fi can change s
 
 ## Updating
 
-Build with `pio run -e cyd`, then upload `.pio/build/cyd/firmware.bin` under **Device** on the settings page.
+Download `almanac-….bin` from the [latest release](https://github.com/agheysari/almanac-cyd/releases/latest), or build with `pio run -e cyd` and take `.pio/build/cyd/firmware.bin`. Upload it under **Device** on the settings page. [CHANGELOG.md](CHANGELOG.md) says what is new.
 
 New firmware runs on trial for about a minute. It is kept once the screen, Wi-Fi and settings page have all worked for 30 seconds. If it crashes, restarts, or isn't working within 5 minutes, the previous version starts again and the settings page says so. Keep the device powered during that minute: a power cut also counts as a failed start.
 
@@ -205,7 +223,7 @@ New firmware runs on trial for about a minute. It is kept once the screen, Wi-Fi
 | Taps land in the wrong place | **Calibrate touch** on the settings page, then press the two crosses. |
 | Colours look like a photo negative | Switch **Invert colours** on or off. |
 | Colours look pale or bluish | Raise **Colour strength** or **Warmth**. 50 is the standard for your screen. |
-| Colours look very faded, or red and blue are swapped | The display chip may not have been recognised. Install with `-e cyd2usb`. |
+| Colours look very faded, or red and blue are swapped | The display chip may not have been recognised. Use the ST7789 version at the end of the [installer page](https://agheysari.github.io/almanac-cyd/), or build with `-e cyd2usb`. |
 | `almanac.local` doesn't open | Use the address behind the icon at the top right of Home. Some phones and networks don't support `.local` names. |
 | A symbol says "no price" | Yahoo doesn't know it. Look it up on Yahoo Finance; many need an ending, like `.TO`. |
 | It restarts by itself, or reacts without being touched | Open `/api/status`: `reset` says why it last started, and `lastTouches` lists the latest presses (seconds ago, x, y, length in ms). |
@@ -223,10 +241,12 @@ src/screens.*      all screens and what a tap does
 src/ui.*           alarms ringing, timer, idle, night, light
 src/net.*          background task that fetches
 src/web.*          settings page and JSON API
-src/panel, touch, sound, store, rollback   the board
+src/panel, touch, sound, light, store, rollback   the board
 web/index.html     settings page, built into the firmware
+web/install.html   installer page
 tools/sim/         runs the code above "the board" on a PC
 tools/mock_device.mjs   a pretend device for working on the page
+tools/release.py   files for a release and the installer page, see .github/workflows/release.yml
 ```
 
 **Simulator.** No board is needed to check most changes. After one normal build, with [Node.js](https://nodejs.org/) 22 or later:
@@ -249,4 +269,4 @@ Project page: [github.com/agheysari/almanac-cyd](https://github.com/agheysari/al
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The letters and digits in `src/fonts.cpp` are drawn from Source Han Sans © Adobe, under the [SIL Open Font License 1.1](docs/licences/source-han-sans-OFL-1.1.txt). Weather and prices come from the providers above, under their own terms. Almanac is a hobby project: don't rely on it as your only alarm for something important, or on its prices for trading.
+MIT, see [LICENSE](LICENSE). The letters and digits in `src/fonts.cpp` are drawn from Source Han Sans © Adobe, under the [SIL Open Font License 1.1](docs/licences/source-han-sans-OFL-1.1.txt). The firmware contains Arduino-ESP32 (LGPL 2.1), TFT_eSPI (FreeBSD and MIT), XPT2046_Touchscreen, ArduinoJson and WiFiManager (MIT), all built from source as listed in `platformio.ini`. Weather and prices come from the providers above, under their own terms. Almanac is a hobby project: don't rely on it as your only alarm for something important, or on its prices for trading.

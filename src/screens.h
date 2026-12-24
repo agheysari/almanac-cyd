@@ -21,6 +21,16 @@ struct Sky {
   time_t full, newMoon;
 };
 
+// Something to say on Home, on the line above the cards
+enum NoteKind : uint8_t { NT_PRICE = 0, NT_RAIN, NT_DATE };
+struct Note {
+  uint8_t kind;
+  int8_t arg;           // ticker, or days from today
+  bool up;              // prices: which way
+  char text[48];
+};
+#define MAX_NOTES 12
+
 // One frame's worth of data, copied so the fetch task can't change it half-way
 struct Frame {
   Settings* cfg;
@@ -38,12 +48,16 @@ struct Frame {
   uint8_t ring;
   char ringLabel[17];
   char* missed;         // an alarm nobody stopped, empty = none; a tap clears it
+  PriceHit* hits;       // per ticker; a tap clears one
+  Note notes[MAX_NOTES];
+  uint8_t nNotes;
 };
 
 struct Ui {
   uint8_t screen, mode;
   uint8_t page;         // Markets page
   int16_t month;        // calendar: months away from this one
+  uint8_t day;          // calendar: the day whose name is shown, 0 = none
   bool manual;          // Timer: arrows for hours, minutes and seconds
   int8_t sel;           // alarm slot or ticker shown
   Alarm draft;          // alarm being edited
@@ -56,6 +70,7 @@ struct Palette { uint32_t bg, card, line, text, dim, acc, cool, up, down, sun, c
 extern const Palette THEMES[THEME_COUNT];
 
 void skyUpdate(Sky& s, const Settings& c, time_t now);  // cheap when nothing changed
+void notesUpdate(Frame& f);                             // what there is to say now
 void drawFrame(Canvas& c, Frame& f);                    // call once per strip
 void drawMessage(Canvas& c, uint8_t theme, const char* title, const char* const* lines, int n, int big);
 bool uiTapAt(Frame& f, int x, int y, bool held);        // held: repeat while the finger stays down

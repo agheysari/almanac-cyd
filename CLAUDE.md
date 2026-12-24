@@ -15,6 +15,7 @@ node tools/sim/run.mjs <folder for pictures>
 - An upload restarts the board and ends a running timer: look for `timer` in `/api/status` first.
 - The owner's board is shared with SkyRadar. Ask before replacing what runs on it.
 - `src/web_page.h` is made from `web/index.html` at build time. Never edit it.
+- **Release:** raise `FW_VERSION`, add its part to `CHANGELOG.md`, push, then `gh workflow run release.yml` (ADR-0011). Only when the owner asks: it is public at once.
 
 ## The device
 

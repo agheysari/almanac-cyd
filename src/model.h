@@ -4,10 +4,11 @@
 #include <time.h>
 
 #define FW_NAME    "Almanac"
-#define FW_VERSION "1.7.0"
+#define FW_VERSION "1.8.0"
 
 #define MAX_ALARMS  5
 #define MAX_TICKERS 8
+#define MAX_DATES   16
 #define SPARK_MAX   48   // points kept per price chart
 #define CLOCK_VALID 1700000000  // the clock has been set if time() is past this
 
@@ -32,6 +33,17 @@ struct Ticker {
   char name[13];    // shown on screen, empty = the symbol
 };
 
+// Reasons to be told about a price; 0 = off
+struct PriceAlert { float above, below, move; };  // move: % since yesterday's close, up or down
+
+enum Repeat : uint8_t { DR_ONCE = 0, DR_YEAR, DR_WEEK, DR_2WEEKS, DR_MONTH, DR_COUNT };
+struct DateNote {
+  uint16_t year;
+  uint8_t month, day;     // 1..12, 1..31
+  uint8_t repeat;
+  char name[21];          // empty = unused
+};
+
 struct Settings {
   float lat, lon;
   bool locSet;            // false until a location is chosen
@@ -47,8 +59,14 @@ struct Settings {
   Ticker tickers[MAX_TICKERS];
   uint8_t homeTickers;    // bit per ticker: takes its turn on Home
   bool onHome(int i) const { return tickers[i].symbol[0] && (homeTickers >> i & 1); }
+  PriceAlert alerts[MAX_TICKERS];  // one per ticker
+  DateNote dates[MAX_DATES];
+  int8_t dateDays;        // how many days before a date Home shows it, 0 = on the day, -1 = never
+  uint8_t rainPct;        // chance from which Home warns of rain, 0 = never
   uint8_t quoteMin;       // minutes between price updates while a market is open
   uint8_t theme, brightness, colorStrength, warmth;
+  bool autoBright;        // follow the light in the room: brightness in a lit one,
+  uint8_t darkBrightness; // and this in a dark one
   bool nightDim, nightClock;
   uint8_t nightFrom, nightTo, nightBrightness;
   uint8_t idleMode;
@@ -83,10 +101,14 @@ struct Weather {
   uint8_t nHours, nDays;
   time_t hour0;
   float hTemp[WX_HOURS];
-  uint8_t hRain[WX_HOURS];  // % chance
+  uint8_t hRain[WX_HOURS];  // % chance during the hour before
+  uint8_t hCond[WX_HOURS];  // CD_COUNT = not known
   struct Day { time_t t; uint8_t cond, rain; float hi, lo; } days[WX_DAYS];
 };
 #define WX_MAX_AGE_MS 10800000UL  // older than this is marked as old
+#define RAIN_AHEAD_S  43200       // how far a warning looks ahead: no hour comes twice
+// The next hour with at least that chance of rain or snow, -1 = none, or it is wet already. at: when it begins.
+int rainAhead(const Weather& w, time_t now, int pct, time_t* at);
 
 // ---- markets ----
 struct Quote {
@@ -96,6 +118,7 @@ struct Quote {
   time_t start, end;      // today's regular session
   uint8_t n;
   float close[SPARK_MAX];
+  bool today;             // the points are from the current session
   float span;             // how much of the session the points cover, 0..1
 };
 inline float quoteChange(const Quote& q) { return q.price - q.prev; }
@@ -103,9 +126,21 @@ inline float quotePct(const Quote& q) { return q.prev > 0 ? (q.price - q.prev) /
 inline bool quoteOpen(const Quote& q, time_t now) { return q.ts && now >= q.start && now < q.end; }
 void fmtPrice(char* b, int n, float v);  // 87.65, 5,012.40, 47,067
 
+enum HitKind : uint8_t { PH_NONE = 0, PH_ABOVE, PH_BELOW, PH_MOVE };
+struct PriceHit {
+  uint8_t kind;           // what to tell, until somebody has seen it
+  float value;            // the price that was set, or the % move
+  time_t day;             // session of the last alert for a move, and its size:
+  float move;             // once a day is enough, unless a larger one is set
+};
+// True if there is something new to tell. A price goes off once and is then taken out of a.
+bool priceCheck(PriceAlert& a, PriceHit& h, const Quote& q, time_t now);
+
 // ---- calendar ----
 struct Month { int year, month, days, first; };  // month 0..11, first = weekday of the 1st, 0 = Sunday
 Month monthAt(int year, int month);              // month may be outside 0..11
+bool dateOn(const DateNote& d, int year, int month, int day);  // is it that day? month 0..11
+int dateIn(const DateNote& d, const struct tm& today, int max);  // days until it comes, -1 = more than max
 
 // ---- alarms ----
 time_t alarmNext(const Alarm& a, time_t after);  // next time it rings after that moment, 0 = never
@@ -137,5 +172,10 @@ struct Timer {
   uint32_t left(uint32_t ms) const;  // milliseconds
   bool done(uint32_t ms);            // true once, when the time is up
 };
+
+// ---- light ----
+// From the sensor's millivolts and the screen's own light (0..255), which falls
+// on it too: 0 = dark room, 1 = lit. See ADR-0010.
+float roomLight(float mv, float backlight);
 
 bool hourIn(int hour, int from, int to);  // [from, to), past midnight too
