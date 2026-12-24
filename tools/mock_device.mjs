@@ -21,7 +21,7 @@ const base = () => ({
 let cfg = base();
 const started = Date.now();
 const status = () => ({
-  fw: '1.5.0', update: 'ok', ip: '192.168.x.x', ssid: 'your Wi-Fi', rssi: -55, uptime: (Date.now() - started) / 1000 | 0,
+  fw: '1.5.1', update: 'ok', ip: '192.168.x.x', ssid: 'your Wi-Fi', rssi: -55, uptime: (Date.now() - started) / 1000 | 0,
   heap: 120000, minHeap: 80000, panel: 'ST7789', frameMs: 60, screen: 'Home', ringing: false, clock: true,
   time: '2026-12-23 10:08:00', nextAlarm: '2026-12-24 07:00:00',
   weather: !(cfg.modules & 2) ? { status: 'off' } : cfg.locSet ? { status: 'ok', temp: 3.4, cond: 'Cloudy', age: 200 } : { status: 'no location' }, quoteStatus: 'ok',

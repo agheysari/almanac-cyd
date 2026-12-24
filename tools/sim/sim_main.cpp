@@ -405,6 +405,11 @@ extern "C" int sim_screens(int now32) {
 // Home with every set of cards, and the bar without the screens that are off
 extern "C" int sim_modules(int now32) {
   demo(now32);
+  draw("");
+  int odd = 0;  // the bell in the bar is the same on both sides
+  for (int y = 208; y < 237; y++)
+    for (int d = 1; d < 14; d++) odd += whole[y * SCR_W + 239 - d] != whole[y * SCR_W + 239 + d];
+  check(!odd, "bell: %d pixels differ from the other side", odd);
   check(cfg.modules == MOD_ALL && MOD_ALL == 126 && cfg.screens() == 63, "all on: %d", cfg.modules);
   char n[24];
   for (int i = 0; i < 8; i++) {

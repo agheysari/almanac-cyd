@@ -52,6 +52,7 @@ iframe{width:100%;height:170px;border:0;border-radius:8px;margin-top:10px;backgr
 .th .pv i{display:block;font-style:normal;font-size:10px;margin-top:5px;border-radius:4px;padding:3px 5px}
 .th .nm{display:block;padding:5px 8px;font-size:12.5px;color:var(--txt);border-top:1px solid var(--line)}
 #save{position:fixed;right:18px;bottom:18px;z-index:9;padding:12px 22px;font-size:16px;box-shadow:0 4px 16px #0008;background:var(--acc);color:#1b1306;font-weight:600}
+#save:disabled{background:var(--card);color:var(--dim);border:1px solid var(--line);opacity:1;font-weight:400;font-size:13px;padding:6px 12px;box-shadow:none}
 #toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);max-width:90vw;background:#2c3860;padding:10px 18px;border-radius:8px;opacity:0;transition:.3s;z-index:10;pointer-events:none}
 #toast.show{opacity:1}
 progress{width:100%;height:10px;margin-top:8px}
@@ -266,6 +267,8 @@ $('alarms').addEventListener('change',e=>{const d=e.target.dataset,a=alarms[d.i]
   if(d.k==='l')a.label=e.target.value.trim();
   if(d.k==='o')a.on=e.target.checked;
   drawAlarms();dirty()});
+// while typing, so that the save button follows
+$('alarms').addEventListener('input',e=>{const d=e.target.dataset;if(d.k==='l'&&alarms[d.i])alarms[d.i].label=e.target.value.trim()});
 function addAlarm(){alarms.push({h:7,m:0,days:62,on:true,label:''});drawAlarms();dirty()}
 function drawTickers(){
   $('tickers').innerHTML=tickers.map((t,i)=>`<div class="tk"><input type="text" value="${esc(t.s)}" maxlength="15" placeholder="Symbol" data-i="${i}" data-k="s" aria-label="Symbol" autocapitalize="characters" spellcheck="false">
@@ -276,6 +279,7 @@ function drawTickers(){
 }
 $('tickers').addEventListener('change',e=>{const d=e.target.dataset,t=tickers[d.i];if(!t)return;
   t[d.k]=d.k==='s'?e.target.value.trim().toUpperCase():e.target.value.trim();e.target.value=t[d.k];dirty()});
+$('tickers').addEventListener('input',e=>{const d=e.target.dataset,v=e.target.value.trim();if(tickers[d.i])tickers[d.i][d.k]=d.k==='s'?v.toUpperCase():v});
 function addTicker(){tickers.push({s:'',n:''});drawTickers();$('tickers').querySelectorAll('[data-k=s]')[tickers.length-1].focus()}
 function drawPrices(){document.querySelectorAll('.px').forEach(e=>{const q=quotes[e.dataset.s];
   e.className='px'+(q&&q.price!=null?(q.pct>=0?' up':' dn'):'');
@@ -330,17 +334,19 @@ function changes(){
   if($('webPass').value)o.webPass=$('webPass').value;
   return o;
 }
-function dirty(){if(cfg)$('save').hidden=!Object.keys(changes()).length}
+let saving=false;
+const clean=()=>!Object.keys(changes()).length;
+function dirty(){if(!cfg||saving)return;const c=clean(),b=$('save');b.hidden=false;b.disabled=c;b.textContent=c?'All saved':'Save changes'}
 document.addEventListener('input',e=>{if(e.target.id==='q'||e.target.id==='fw')return;outs();modUI();dirty()});
 document.addEventListener('change',e=>{if(LIVE.includes(e.target.id))live({[e.target.id]:+e.target.value});dirty()});
 async function save(){
   const bad=[...document.querySelectorAll('main input')].find(e=>!e.checkValidity()&&e.offsetParent);
   if(bad){bad.reportValidity();return}
-  $('save').disabled=true;
+  saving=true;$('save').disabled=true;$('save').textContent='Saving...';
   try{const r=await post(changes());fill(await api('/api/config'));shotSoon(400);
     toast(!r.ok?'The device could not store the settings':r.reboot?'Saved. Restart the device to use the new address':'Saved',4000);
   }catch(e){toast('Not saved: '+e.message,5000)}
-  $('save').disabled=false;
+  saving=false;dirty();
 }
 async function testSound(a){const v=+$('volume').value;if(v!==cfg.volume)await live({volume:v});act(a,'Playing')}
 async function clearPass(){if(!confirm('Remove the password?'))return;try{await post({webPassClear:true});fill(await api('/api/config'));toast('Password removed')}catch(e){toast('Failed: '+e.message)}}
@@ -388,7 +394,7 @@ $('shot').addEventListener('click',async e=>{const r=$('shot').getBoundingClient
   await act(`tap&x=${Math.floor((e.clientX-r.left)/r.width*320)}&y=${Math.floor((e.clientY-r.top)/r.height*240)}`);
   setTimeout(reload,2200)});
 // alarms or settings may have been changed on the device
-async function reload(){if(cfg&&$('save').hidden&&!document.activeElement.matches('main input'))try{fill(await api('/api/config'))}catch(e){}}
+async function reload(){if(cfg&&!saving&&clean()&&!document.activeElement.matches('main input'))try{fill(await api('/api/config'))}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()});
 
 const UPD={checking:'New version installed. Checking that it works takes about a minute; keep the device powered.',

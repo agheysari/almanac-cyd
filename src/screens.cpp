@@ -191,8 +191,16 @@ static void moonPic(Canvas& c, float cx, float cy, float r, float age, bool sout
 }
 
 static void bell(Canvas& c, float x, float y, float s, Col col) {
-  c.disc(x, y - 0.12f * s, 0.26f * s, col);
-  c.rect((int)lroundf(x - 0.26f * s), (int)lroundf(y - 0.12f * s), (int)lroundf(0.52f * s) + 1, (int)lroundf(0.32f * s), col);
+  // dome and body as one shape, so the sides are smooth and both alike
+  const float r = 0.26f * s, top = y - 0.12f * s, rim = y + 0.22f * s;
+  for (int py = (int)floorf(top - r); py <= (int)rim; py++) {
+    if (!c.sees(py, py)) continue;
+    float dy = py - top, t = dy / (rim - top), w = r + 0.05f * s * t * t;  // wider towards the rim
+    for (int px = (int)floorf(x - w - 1); px <= (int)ceilf(x + w + 1); px++) {
+      float dx = fabsf(px - x), in = dy < 0 ? r - sqrtf(dx * dx + dy * dy) : w - dx;
+      if (in > -0.5f) c.blend(px, py, col, in >= 0.5f ? 255 : (int)((in + 0.5f) * 255));
+    }
+  }
   c.line(x - 0.36f * s, y + 0.22f * s, x + 0.36f * s, y + 0.22f * s, 0.11f * s, col);
   c.disc(x, y + 0.38f * s, 0.09f * s, col);
 }
