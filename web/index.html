@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Almanac settings</title>
+<style>
+:root{--bg:#0a0f1e;--card:#131b30;--in:#0a0f1e;--line:#2c3860;--txt:#f6f2e8;--dim:#97a2c4;--acc:#ffb454;--ok:#5bd69a;--bad:#ff7070;--btn:#2c3f7c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:#0a0f1eee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;color:var(--acc);letter-spacing:.5px}
+.pill{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;color:var(--dim)}
+.pill b{color:var(--txt)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim);margin-right:6px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+main{max-width:1100px;margin:0 auto;padding:16px 16px 90px;columns:2 330px;column-gap:16px}
+section{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 16px}
+h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:1px;color:var(--acc)}
+h3{margin:18px 0 4px;font-size:14px;font-weight:600}
+label{display:block;margin:9px 0 3px;color:var(--dim);font-size:13px}
+input[type=text],input[type=number],input[type=password],input[type=time],select{width:100%;background:var(--in);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;color-scheme:dark}
+input[type=range]{width:100%;accent-color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+.fix{flex:0 0 auto!important}
+.chk{display:flex;align-items:center;gap:8px;margin:9px 0;color:var(--txt);font-size:14px}
+.chk input{width:18px;height:18px;flex:none;accent-color:var(--acc)}
+.mods{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+.hint{color:var(--dim);font-size:12.5px;margin:5px 0 0}
+a{color:var(--acc)}
+button{background:var(--btn);color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+button.danger{background:#8a2430}
+button:disabled{opacity:.5;cursor:default}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+iframe{width:100%;height:170px;border:0;border-radius:8px;margin-top:10px;background:#222}
+#shot{display:block;width:100%;aspect-ratio:4/3;border-radius:8px;border:1px solid var(--line);background:#000;cursor:pointer;image-rendering:auto}
+.item{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.item.off{opacity:.6}
+.item .row{align-items:center}
+.days{display:flex;gap:4px;margin-top:8px}
+.days button{flex:1;min-width:0;padding:7px 0;background:var(--in);color:var(--dim);border:1px solid var(--line);font-size:13px}
+.days button.on{background:var(--acc);color:#1b1306;border-color:var(--acc);font-weight:600}
+.x{background:none;color:var(--dim);padding:6px 9px;font-size:18px;line-height:1}.x:hover{color:var(--bad)}
+.tk{display:flex;gap:6px;margin:6px 0;align-items:center}.tk>input{flex:1;min-width:0}
+.tk .px{flex:0 0 74px;font-size:12.5px;text-align:right;color:var(--dim)}
+.up{color:var(--ok)!important}.dn{color:var(--bad)!important}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
+.th{padding:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--in);text-align:left}
+.th.on{border-color:var(--acc)}
+.th .pv{display:block;padding:8px 8px 9px;font-size:19px;line-height:1.1}
+.th .pv i{display:block;font-style:normal;font-size:10px;margin-top:5px;border-radius:4px;padding:3px 5px}
+.th .nm{display:block;padding:5px 8px;font-size:12.5px;color:var(--txt);border-top:1px solid var(--line)}
+#save{position:fixed;right:18px;bottom:18px;z-index:9;padding:12px 22px;font-size:16px;box-shadow:0 4px 16px #0008;background:var(--acc);color:#1b1306;font-weight:600}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);max-width:90vw;background:#2c3860;padding:10px 18px;border-radius:8px;opacity:0;transition:.3s;z-index:10;pointer-events:none}
+#toast.show{opacity:1}
+progress{width:100%;height:10px;margin-top:8px}
+#results button{display:block;width:100%;text-align:left;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px}
+#results button:hover{background:var(--in)}
+output{color:var(--txt);font-weight:600}
+@media(max-width:480px){.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
+[hidden]{display:none!important}
+.up2{align-items:center;flex-wrap:wrap}.up2 input{flex:1 1 180px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Almanac</h1>
+  <span class="pill"><span id="dot" class="dot"></span><span id="st">connecting...</span></span>
+  <span class="pill" id="na" hidden></span>
+</header>
+
+<main>
+<section>
+  <h2>Screen now</h2>
+  <img id="shot" alt="What the display shows now" draggable="false">
+  <p class="hint">Updates every few seconds. Tap the picture to press the same spot on the device.</p>
+  <div class="btns"><button onclick="act('next','')">Next screen</button><button onclick="act('refresh','Updating weather and prices')">Update weather and prices</button></div>
+  <p class="hint" id="upd" hidden></p>
+</section>
+
+<section>
+  <h2>Modules</h2>
+  <div id="mods" class="mods"></div>
+  <p class="hint">What you switch off disappears from the screen and stops working: alarms don't ring, a running timer ends, and no weather or prices are downloaded. Its settings are kept.</p>
+</section>
+
+<section>
+  <h2>Alarms and sound</h2>
+  <div data-mod="4">
+  <div id="alarms"></div>
+  <button id="addAl" onclick="addAlarm()">Add alarm</button>
+  <p class="hint">With no days chosen, an alarm rings once and then switches off.</p>
+  </div>
+  <div class="row">
+    <div data-mod="4"><label for="snoozeMin">Snooze (min)</label><input id="snoozeMin" type="number" min="1" max="60"></div>
+    <div><label for="ringMin">Stop ringing after (min)</label><input id="ringMin" type="number" min="1" max="60"></div>
+  </div>
+  <label for="volume">Volume <output id="volumeV"></output></label>
+  <input id="volume" type="range" min="0" max="100">
+  <label class="chk"><input id="led" type="checkbox">Flash the light on the back while ringing</label>
+  <button onclick="testSound()">Test sound</button>
+  <p class="hint">Sound needs a small 8&#8486; speaker on the board's 2-pin SPEAK connector. Without one, the screen still lights up and shows the alarm.</p>
+</section>
+
+<section>
+  <h2>Location</h2>
+  <p class="hint" id="noLoc" hidden style="color:var(--acc)">Set a location to get the weather, sunrise and sunset.</p>
+  <label for="q">Find a place</label>
+  <div class="row"><input id="q" type="text" placeholder="Town or address"><button class="fix" onclick="search()">Search</button></div>
+  <div id="results"></div>
+  <div class="row">
+    <div><label for="lat">Latitude</label><input id="lat" type="number" step="any" min="-90" max="90"></div>
+    <div><label for="lon">Longitude</label><input id="lon" type="number" step="any" min="-180" max="180"></div>
+  </div>
+  <label for="locName">Name shown on the screen</label><input id="locName" type="text" maxlength="32">
+  <iframe id="map" title="Map" loading="lazy"></iframe>
+  <label for="tzSel">Time zone</label>
+  <select id="tzSel" onchange="tzUI()"></select>
+  <input id="tz" type="text" maxlength="63" style="margin-top:6px" placeholder="POSIX rule, e.g. MST7MDT,M3.2.0,M11.1.0" aria-label="POSIX time zone rule">
+  <p class="hint"><a href="#" onclick="detectTz();return false">Use this browser's time zone</a>. Clock changes in spring and autumn are automatic; the rule comes from this browser, so save again if your country changes its rules.</p>
+</section>
+
+<section>
+  <h2>Clock and weather</h2>
+  <div class="row">
+    <div><label for="h24">Clock</label><select id="h24"><option value="1">24 hours</option><option value="0">12 hours</option></select></div>
+    <div><label for="tempF">Temperature</label><select id="tempF"><option value="0">&deg;C</option><option value="1">&deg;F</option></select></div>
+    <div><label for="windUnit">Wind</label><select id="windUnit"><option value="0">km/h</option><option value="1">mph</option><option value="2">kt</option><option value="3">m/s</option></select></div>
+  </div>
+  <label class="chk"><input id="seconds" type="checkbox">Show seconds next to the clock on Home</label>
+  <label class="chk"><input id="timeAll" type="checkbox">Show the time on every screen, in place of the Home icon</label>
+  <div data-mod="3"><h3>Timer buttons (minutes)</h3>
+  <div class="row" id="presets"></div></div>
+</section>
+
+<section data-mod="5">
+  <h2>Markets</h2>
+  <div id="tickers"></div>
+  <button id="addTk" onclick="addTicker()">Add symbol</button>
+  <p class="hint">Symbols as on <a href="https://finance.yahoo.com/lookup" target="_blank" rel="noopener">Yahoo Finance</a>: <b>AAPL</b>, <b>VFV.TO</b> (Toronto), <b>^GSPC</b> (index), <b>GC=F</b> (gold), <b>BTC-USD</b>, <b>CAD=X</b> (US dollar in Canadian). The second box is the name on the screen; it may stay empty.</p>
+  <label for="quoteMin">Update prices every (min)</label><input id="quoteMin" type="number" min="1" max="60">
+  <p class="hint">Less often while all the markets on your list are closed. Prices can be delayed.</p>
+</section>
+
+<section>
+  <h2>Look</h2>
+  <div id="themes" class="themes"></div>
+  <label for="brightness">Brightness <output id="brightnessV"></output></label>
+  <input id="brightness" type="range" min="5" max="255">
+  <label for="colorStrength">Colour strength <output id="colorStrengthV"></output></label>
+  <input id="colorStrength" type="range" min="0" max="100">
+  <label for="warmth">Warmth <output id="warmthV"></output></label>
+  <input id="warmth" type="range" min="0" max="100">
+  <p class="hint">Theme, brightness and colour change on the device at once. 50 is the standard colour for your screen.</p>
+</section>
+
+<section>
+  <h2>When nobody touches it</h2>
+  <div class="row">
+    <div><label for="idleMode">Then</label><select id="idleMode" onchange="idleUI()"><option value="0">Stay on the same screen</option><option value="1">Go to Home</option><option value="2">Change screens in turn</option></select></div>
+    <div id="idleS"><label for="idleSec">After (seconds)</label><input id="idleSec" type="number" min="5" max="3600"></div>
+  </div>
+  <div id="rot"><label>Screens to show</label><div id="rotM"></div></div>
+  <h3>Night</h3>
+  <div class="row">
+    <div><label for="nightFrom">From (hour)</label><input id="nightFrom" type="number" min="0" max="23"></div>
+    <div><label for="nightTo">Until (hour)</label><input id="nightTo" type="number" min="0" max="23"></div>
+    <div><label for="nightBrightness">Light (1-255)</label><input id="nightBrightness" type="number" min="1" max="255"></div>
+  </div>
+  <label class="chk"><input id="nightDim" type="checkbox">Dim the screen at night</label>
+  <label class="chk"><input id="nightClock" type="checkbox">Show only a red clock at night</label>
+  <p class="hint">The first touch at night wakes the screen for 20 seconds.</p>
+</section>
+
+<section>
+  <h2>Device</h2>
+  <label class="chk"><input id="flip" type="checkbox">Turn the screen 180&deg; (USB on the other side)</label>
+  <label class="chk"><input id="invert" type="checkbox">Invert colours (if it looks like a photo negative)</label>
+  <label for="hostname">Address: http://<span id="hn"></span>.local</label><input id="hostname" type="text" maxlength="32">
+  <label for="webPass">Password for this page (user name: admin)</label><input id="webPass" type="password" autocomplete="new-password" maxlength="32">
+  <p class="hint" id="passHint"></p>
+  <div class="btns">
+    <button onclick="act('calibrate','Follow the crosses on the device screen')">Calibrate touch</button>
+    <button onclick="act('reboot','Restarting')">Restart</button>
+    <button class="danger" onclick="if(confirm('Forget the Wi-Fi network? The device then opens its own set-up network.'))act('wifireset','Wi-Fi forgotten')">Forget Wi-Fi</button>
+    <button class="danger" onclick="factory()">Reset settings</button>
+  </div>
+  <h3>Firmware update</h3>
+  <div class="row up2"><input id="fw" type="file" accept=".bin" aria-label="Firmware file"><button class="fix" onclick="upload()">Upload</button></div>
+  <progress id="fwp" value="0" max="100" hidden></progress>
+  <p class="hint" id="sys"></p>
+  <p class="hint">Weather: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0). Prices: Yahoo Finance. Place search and map: &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>
+</section>
+</main>
+
+<button id="save" onclick="save()" hidden>Save changes</button>
+<div id="toast" role="status"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+// POSIX TZ rule for an IANA zone, worked out from this browser's time-zone data
+function posixTz(tz){
+  const y=new Date().getFullYear(),H=3600000;
+  const fmt=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'});
+  const off=t=>{const p=fmt.formatToParts(new Date(t)),g=k=>+p.find(x=>x.type===k).value;
+    return Math.round((Date.UTC(g('year'),g('month')-1,g('day'),g('hour'),g('minute'),g('second'))-t)/60000)};
+  const pad=n=>String(n).padStart(2,'0');
+  const name=o=>{const a=Math.abs(o);return '<'+(o<0?'-':'+')+pad(Math.floor(a/60))+(a%60?pad(a%60):'')+'>'};
+  const num=o=>{const a=Math.abs(o);return (o>0?'-':'')+Math.floor(a/60)+(a%60?':'+pad(a%60):'')};
+  const tr=[];let t0=Date.UTC(y,0,1),prev=off(t0);
+  for(let t=t0+H;t<=Date.UTC(y+1,0,1);t+=H){const o=off(t);if(o===prev)continue;
+    let lo=t-H,hi=t;while(hi-lo>60000){const m=lo+Math.max(1,Math.floor((hi-lo)/120000))*60000;if(off(m)===prev)lo=m;else hi=m}
+    tr.push({t:hi,from:prev,to:o});prev=o}
+  if(tr.length<2){const o=off(Date.now());return name(o)+num(o)}
+  const offs=tr.map(x=>x.from),std=Math.min(...offs),dst=Math.max(...offs);
+  const rule=x=>{const w=new Date(x.t+x.from*60000),Y=w.getUTCFullYear(),M=w.getUTCMonth(),D=w.getUTCDate();
+    const dim=new Date(Date.UTC(Y,M+1,0)).getUTCDate(),wk=D+7>dim?5:Math.ceil(D/7),mins=w.getUTCHours()*60+w.getUTCMinutes();
+    return 'M'+(M+1)+'.'+wk+'.'+w.getUTCDay()+(mins===120?'':'/'+Math.floor(mins/60)+(mins%60?':'+pad(mins%60):''))};
+  const s=tr.find(x=>x.to===dst),e=tr.find(x=>x.to===std);
+  return name(std)+num(std)+name(dst)+num(dst)+','+rule(s)+','+rule(e);
+}
+let ZONES=[];
+try{ZONES=Intl.supportedValuesOf('timeZone')}catch(e){}
+if(!ZONES.includes('UTC'))ZONES.unshift('UTC');
+
+const MAX_ALARMS=5,MAX_TICKERS=8;  // as in src/model.h
+const SCREENS=['Home','Weather','Sun and moon','Timer','Alarms','Markets'];
+const MODS=[[1,'Weather'],[2,'Sun and moon'],[3,'Timer'],[4,'Alarms'],[6,'Calendar'],[5,'Markets']];  // bits as in src/model.h
+const BOOLS=['seconds','timeAll','led','nightDim','nightClock','flip','invert'],SELB=['h24','tempF'];
+const NUMS=['snoozeMin','ringMin','volume','lat','lon','windUnit','quoteMin','brightness','colorStrength','warmth','idleMode','idleSec','nightFrom','nightTo','nightBrightness'];
+const STRS=['locName','hostname','tz'];
+const LIVE=['brightness','colorStrength','warmth'];
+// Device colour themes - keep in step with THEMES in src/screens.cpp
+const THEMES=[
+ {n:'Dusk',bg:'#0A0F1E',card:'#161E36',text:'#F6F2E8',dim:'#97A2C4',acc:'#FFB454'},
+ {n:'Graphite',bg:'#000000',card:'#181818',text:'#FFFFFF',dim:'#A0A0A0',acc:'#FF9F1C'},
+ {n:'Tide',bg:'#03161A',card:'#0B2A31',text:'#EAFBF8',dim:'#86B0B4',acc:'#3FE0C5'},
+ {n:'Plum',bg:'#160A1C',card:'#2A1534',text:'#FCF0F9',dim:'#B896BC',acc:'#FF85BB'},
+ {n:'Forest',bg:'#07120A',card:'#142519',text:'#F1F7EA',dim:'#93AE96',acc:'#D9C35A'},
+ {n:'Paper',bg:'#EFEADD',card:'#FFFDF6',text:'#22252D',dim:'#676B78',acc:'#B84A08'}];
+
+let cfg=null,alarms=[],tickers=[],theme=0,quotes={};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m,ms=2800){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),ms)}
+async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+const post=o=>api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
+const copy=x=>JSON.parse(JSON.stringify(x));
+
+// ---- lists ----
+const DAYS=[1,2,3,4,5,6,0],DN=['S','M','T','W','T','F','S'],DL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const two=n=>String(n).padStart(2,'0');
+function drawAlarms(){
+  $('alarms').innerHTML=alarms.map((a,i)=>`<div class="item${a.on?'':' off'}"><div class="row">
+    <input type="time" value="${two(a.h)}:${two(a.m)}" data-i="${i}" data-k="t" aria-label="Alarm time" style="flex:0 0 118px">
+    <input type="text" value="${esc(a.label)}" maxlength="16" placeholder="Name" data-i="${i}" data-k="l" aria-label="Alarm name">
+    <label class="chk fix" style="margin:0"><input type="checkbox" data-i="${i}" data-k="o" ${a.on?'checked':''}>On</label>
+    <button class="x fix" onclick="alarms.splice(${i},1);drawAlarms();dirty()" aria-label="Delete alarm">&times;</button></div>
+    <div class="days">${DAYS.map(d=>`<button class="${a.days>>d&1?'on':''}" aria-pressed="${!!(a.days>>d&1)}" aria-label="${DL[d]}" onclick="alarms[${i}].days^=${1<<d};drawAlarms();dirty()">${DN[d]}</button>`).join('')}</div></div>`).join('')||'<p class="hint">No alarms yet.</p>';
+  $('addAl').disabled=alarms.length>=MAX_ALARMS;
+}
+$('alarms').addEventListener('change',e=>{const d=e.target.dataset,a=alarms[d.i];if(!a)return;
+  if(d.k==='t'&&e.target.value){[a.h,a.m]=e.target.value.split(':').map(Number);a.on=true}
+  if(d.k==='l')a.label=e.target.value.trim();
+  if(d.k==='o')a.on=e.target.checked;
+  drawAlarms();dirty()});
+function addAlarm(){alarms.push({h:7,m:0,days:62,on:true,label:''});drawAlarms();dirty()}
+function drawTickers(){
+  $('tickers').innerHTML=tickers.map((t,i)=>`<div class="tk"><input type="text" value="${esc(t.s)}" maxlength="15" placeholder="Symbol" data-i="${i}" data-k="s" aria-label="Symbol" autocapitalize="characters" spellcheck="false">
+    <input type="text" value="${esc(t.n)}" maxlength="12" placeholder="Name" data-i="${i}" data-k="n" aria-label="Name on the screen">
+    <span class="px" data-s="${esc(t.s)}"></span>
+    <button class="x" onclick="tickers.splice(${i},1);drawTickers();dirty()" aria-label="Remove">&times;</button></div>`).join('')||'<p class="hint">The list is empty.</p>';
+  $('addTk').disabled=tickers.length>=MAX_TICKERS;drawPrices();
+}
+$('tickers').addEventListener('change',e=>{const d=e.target.dataset,t=tickers[d.i];if(!t)return;
+  t[d.k]=d.k==='s'?e.target.value.trim().toUpperCase():e.target.value.trim();e.target.value=t[d.k];dirty()});
+function addTicker(){tickers.push({s:'',n:''});drawTickers();$('tickers').querySelectorAll('[data-k=s]')[tickers.length-1].focus()}
+function drawPrices(){document.querySelectorAll('.px').forEach(e=>{const q=quotes[e.dataset.s];
+  e.className='px'+(q&&q.price!=null?(q.pct>=0?' up':' dn'):'');
+  e.textContent=q&&q.price!=null?(q.pct>=0?'+':'')+q.pct.toFixed(2)+'%':q?'no price':''})}
+
+// ---- form ----
+function buildThemes(){$('themes').innerHTML=THEMES.map((t,i)=>`<button class="th" data-i="${i}" onclick="pickTheme(${i})"><span class="pv" style="background:${t.bg};color:${t.text}">10:08
+  <i style="background:${t.card};color:${t.dim}">Sun <span style="color:${t.acc}">7:42</span></i></span><span class="nm">${t.n}</span></button>`).join('')}
+function themeUI(){document.querySelectorAll('.th').forEach(b=>b.classList.toggle('on',+b.dataset.i===theme))}
+function pickTheme(i){theme=i;themeUI();live({theme:i})}
+// saved at once, so the effect can be judged on the screen itself
+async function live(o){try{await post(o);Object.assign(cfg,o);dirty();shotSoon(300)}catch(e){toast('Not saved: '+e.message)}}
+// the settings of a module that is off are out of the way
+const mods=()=>[...document.querySelectorAll('.md')].reduce((m,e)=>e.checked?m|1<<e.value:m,0);
+function modUI(){const m=mods();document.querySelectorAll('[data-mod]').forEach(e=>e.hidden=!(m>>e.dataset.mod&1))}
+function idleUI(){$('rot').hidden=$('idleMode').value!=='2';$('idleS').style.visibility=$('idleMode').value==='0'?'hidden':''}
+const outs=()=>['volume','brightness','colorStrength','warmth'].forEach(k=>$(k+'V').value=k==='brightness'?Math.round($(k).value/2.55)+'%':$(k).value);
+function fill(c){
+  cfg=c;
+  BOOLS.forEach(k=>$(k).checked=c[k]);SELB.forEach(k=>$(k).value=c[k]?1:0);
+  NUMS.concat(STRS).forEach(k=>$(k).value=c[k]);
+  if(!c.locSet)$('lat').value=$('lon').value='';else{$('lat').value=+c.lat.toFixed(4);$('lon').value=+c.lon.toFixed(4)}
+  $('noLoc').hidden=c.locSet;
+  alarms=copy(c.alarms);tickers=copy(c.tickers);theme=c.theme;
+  drawAlarms();drawTickers();themeUI();
+  $('presets').innerHTML=c.presets.map((p,i)=>`<input type="number" class="pr" min="1" max="1439" value="${p}" aria-label="Timer button ${i+1}">`).join('');
+  $('mods').innerHTML=MODS.map(([b,n])=>`<label class="chk"><input type="checkbox" class="md" value="${b}" ${c.modules>>b&1?'checked':''}>${n}</label>`).join('');
+  $('rotM').innerHTML=SCREENS.map((s,i)=>`<label class="chk" ${i?`data-mod="${i}"`:''}><input type="checkbox" class="rm" value="${i}" ${c.rotateMask>>i&1?'checked':''}>${s}</label>`).join('');
+  $('webPass').value='';$('webPass').placeholder=c.webPassSet?'(set; leave empty to keep it)':'none';
+  $('passHint').innerHTML=c.webPassSet?'<a href="#" onclick="clearPass();return false">Remove the password</a>':'Optional. Without one, anyone on your network can open this page.';
+  $('hn').textContent=c.hostname;
+  const s=$('tzSel');
+  s.innerHTML=ZONES.map(z=>`<option value="${z}">${z.replace(/_/g,' ')}</option>`).join('')+'<option value="">Other (POSIX rule)</option>';
+  s.value=ZONES.includes(c.tzName)?c.tzName:'';tzUI(true);
+  outs();idleUI();mapUI();modUI();
+  if(!c.locSet&&c.tzName==='UTC')detectTz(true);  // first set-up
+  dirty();
+}
+// Only what differs from the device is sent, so alarms changed on the device itself stay as they are.
+function changes(){
+  const o={},put=(k,v)=>{if(JSON.stringify(v)!==JSON.stringify(cfg[k]))o[k]=v};
+  BOOLS.forEach(k=>put(k,$(k).checked));SELB.forEach(k=>put(k,$(k).value==='1'));
+  NUMS.forEach(k=>{const v=$(k).value;if(v===''||k==='lat'||k==='lon')return;put(k,+v)});
+  const la=$('lat').value,lo=$('lon').value;
+  if(la!==''&&lo!==''&&(!cfg.locSet||Math.abs(la-cfg.lat)>6e-5||Math.abs(lo-cfg.lon)>6e-5)){o.lat=+la;o.lon=+lo;o.locSet=true}
+  STRS.forEach(k=>{const v=$(k).value.trim();if(v||k==='locName')put(k,v)});
+  put('tzName',$('tzSel').value);
+  put('presets',[...document.querySelectorAll('.pr')].map((e,i)=>+e.value||cfg.presets[i]));
+  put('rotateMask',[...document.querySelectorAll('.rm')].reduce((m,e)=>e.checked?m|1<<e.value:m,0)||1);
+  put('modules',mods());
+  put('alarms',alarms);put('tickers',tickers.filter(t=>t.s));
+  if($('webPass').value)o.webPass=$('webPass').value;
+  return o;
+}
+function dirty(){if(cfg)$('save').hidden=!Object.keys(changes()).length}
+document.addEventListener('input',e=>{if(e.target.id==='q'||e.target.id==='fw')return;outs();modUI();dirty()});
+document.addEventListener('change',e=>{if(LIVE.includes(e.target.id))live({[e.target.id]:+e.target.value});dirty()});
+async function save(){
+  const bad=[...document.querySelectorAll('main input')].find(e=>!e.checkValidity()&&e.offsetParent);
+  if(bad){bad.reportValidity();return}
+  $('save').disabled=true;
+  try{const r=await post(changes());fill(await api('/api/config'));shotSoon(400);
+    toast(!r.ok?'The device could not store the settings':r.reboot?'Saved. Restart the device to use the new address':'Saved',4000);
+  }catch(e){toast('Not saved: '+e.message,5000)}
+  $('save').disabled=false;
+}
+async function testSound(){const v=+$('volume').value;if(v!==cfg.volume)await live({volume:v});act('testsound','Playing')}
+async function clearPass(){if(!confirm('Remove the password?'))return;try{await post({webPassClear:true});fill(await api('/api/config'));toast('Password removed')}catch(e){toast('Failed: '+e.message)}}
+async function factory(){
+  if(!confirm('Set everything back to the defaults?\n\nLost: alarms, location, watchlist, units, look, address and page password.\nKept: Wi-Fi and touch calibration.\n\nThis cannot be undone.'))return;
+  await act('factory','Settings reset. The device is restarting',6000);setTimeout(()=>location.reload(),12000)}
+async function act(a,msg,ms){try{await api('/api/action?do='+a,{method:'POST'});if(msg)toast(msg,ms);shotSoon(250)}catch(e){toast('Failed: '+e.message)}}
+
+// ---- time zone and place ----
+function tzUI(keep){const z=$('tzSel').value;if(z&&!keep)$('tz').value=posixTz(z);$('tz').hidden=!!z;dirty()}
+function detectTz(quiet){const n=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if(!ZONES.includes(n))return quiet||toast('Unknown zone '+n);
+  $('tzSel').value=n;tzUI();if(!quiet)toast('Time zone: '+n)}
+function mapUI(){const la=+$('lat').value,lo=+$('lon').value,has=$('lat').value!==''&&$('lon').value!=='';$('map').hidden=!has;if(!has)return;
+  const d=.12,u=`https://www.openstreetmap.org/export/embed.html?bbox=${lo-d*1.8},${la-d},${lo+d*1.8},${la+d}&layer=mapnik&marker=${la},${lo}`;if($('map').src!==u)$('map').src=u}
+['lat','lon'].forEach(k=>$(k).addEventListener('change',mapUI));
+$('hostname').addEventListener('input',e=>{e.target.value=e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'');$('hn').textContent=e.target.value});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')search()});
+async function search(){
+  const q=$('q').value.trim(),R=$('results');if(!q)return;R.innerHTML='<p class="hint">Searching...</p>';
+  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=5&q='+encodeURIComponent(q)).then(r=>r.json());
+    R.innerHTML=r.length?'':'<p class="hint">Nothing found</p>';
+    r.forEach(p=>{const b=document.createElement('button');b.textContent=p.display_name;b.onclick=()=>{
+      $('lat').value=(+p.lat).toFixed(4);$('lon').value=(+p.lon).toFixed(4);$('locName').value=(p.name||p.display_name.split(',')[0]).slice(0,32);
+      R.innerHTML='';mapUI();dirty()};R.appendChild(b)});
+  }catch(e){R.innerHTML='<p class="hint">The search needs internet access in this browser</p>'}
+}
+
+// ---- device ----
+function upload(){
+  const f=$('fw').files[0];if(!f)return toast('Choose a firmware file first');
+  const x=new XMLHttpRequest(),fd=new FormData(),p=$('fwp');fd.append('firmware',f,f.name);p.hidden=false;busy=true;
+  const end=m=>{busy=false;p.hidden=true;toast(m,7000)};
+  x.upload.onprogress=e=>p.value=e.loaded/e.total*100;
+  x.onload=()=>{let m='';try{m=JSON.parse(x.responseText).error}catch(e){}end(x.status===200?'Installed. The device is restarting':'Update failed: '+(m||x.status))};
+  x.onerror=()=>end('The upload was cut off');x.open('POST','/update');x.send(fd);
+}
+let busy=false,shotT=0,shotSeen=true;
+function shotSoon(ms){clearTimeout(shotT);shotT=setTimeout(shot,ms)}
+function shot(){
+  if(busy||document.hidden||!shotSeen)return shotSoon(1500);
+  const i=new Image();i.onload=()=>{$('shot').src=i.src;shotSoon(4000)};i.onerror=()=>shotSoon(8000);i.src='/api/screen?'+Date.now()}
+new IntersectionObserver(e=>shotSeen=e[0].isIntersecting).observe($('shot'));
+$('shot').addEventListener('click',async e=>{const r=$('shot').getBoundingClientRect();
+  await act(`tap&x=${Math.floor((e.clientX-r.left)/r.width*320)}&y=${Math.floor((e.clientY-r.top)/r.height*240)}`);
+  setTimeout(reload,2200)});
+// alarms or settings may have been changed on the device
+async function reload(){if(cfg&&$('save').hidden&&!document.activeElement.matches('main input'))try{fill(await api('/api/config'))}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()});
+
+const UPD={checking:'New version installed. Checking that it works takes about a minute; keep the device powered.',
+  failed:'The last update did not start properly, so the device went back to this version.'};
+const age=s=>s<90?'just now':s<5400?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago';
+async function poll(){
+  if(!busy&&!document.hidden)try{const s=await api('/api/status'),w=s.weather;
+    const t=w.temp==null?null:Math.round(cfg&&cfg.tempF?w.temp*1.8+32:w.temp)+'°';
+    $('dot').className='dot '+(s.clock&&(w.temp!=null||w.status==='off')?'ok':'bad');
+    $('st').innerHTML=(s.clock?`<b>${s.time.slice(11,16)}</b>`:'clock not set yet')+(t?` &middot; <b>${t}</b> ${w.cond}, ${age(w.age)}`:w.status==='off'?'':cfg&&!cfg.locSet?' &middot; no location set':` &middot; weather: ${esc(w.status)}`);
+    $('na').hidden=!s.nextAlarm;
+    if(s.nextAlarm){const d=new Date(s.nextAlarm.slice(0,10)+'T00:00');$('na').innerHTML=s.ringing?'<b>Ringing</b>':`Alarm <b>${DL[d.getDay()].slice(0,3)} ${s.nextAlarm.slice(11,16)}</b>`}
+    quotes={};s.quotes.forEach(q=>quotes[q.s]=q);drawPrices();
+    $('upd').hidden=!UPD[s.update];$('upd').textContent=UPD[s.update]||'';$('upd').style.color=s.update==='failed'?'var(--bad)':'var(--acc)';
+    $('sys').textContent=`Version ${s.fw} · ${s.ip} · ${s.ssid} (${s.rssi} dBm) · ${s.panel} screen · running for ${Math.floor(s.uptime/3600)} h ${Math.floor(s.uptime/60)%60} min · memory ${Math.round(s.heap/1024)} KB free (lowest ${Math.round(s.minHeap/1024)} KB)`;
+  }catch(e){$('dot').className='dot bad';$('st').textContent='no answer from the device'}
+}
+buildThemes();
+api('/api/config').then(fill).then(poll).catch(e=>toast('Could not load the settings: '+e.message,6000));
+setInterval(poll,5000);shot();
+</script>
+</body>
+</html>
