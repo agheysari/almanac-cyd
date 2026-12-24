@@ -44,8 +44,14 @@ iframe{width:100%;height:170px;border:0;border-radius:8px;margin-top:10px;backgr
 .x{background:none;color:var(--dim);padding:6px 9px;font-size:18px;line-height:1}.x:hover{color:var(--bad)}
 .tk{display:flex;gap:6px;margin:6px 0;align-items:center}.tk>input{flex:1;min-width:0}
 .tk .hm{flex:0 0 38px;margin:0;display:flex;justify-content:center;align-items:center;align-self:stretch;cursor:pointer}.tk .hm input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
-.tk.head{margin:0;font-size:12.5px;color:var(--dim)}.tk.head>span{flex:1;min-width:0}.tk.head>.hm{flex:0 0 38px;cursor:auto}.tk.head>.end{flex:0 0 109px}
+.tk.head{margin:0;font-size:12.5px;color:var(--dim)}.tk.head>span{flex:1;min-width:0}.tk.head>.hm{flex:0 0 38px;cursor:auto}.tk.head>.grip{flex:0 0 28px;cursor:auto}.tk.head>.end{flex:0 0 109px}
 .tk .px{flex:0 0 74px;font-size:12.5px;text-align:right;color:var(--dim)}
+.grip{flex:0 0 28px;margin-left:-12px;margin-right:-4px;padding:0;align-self:stretch;background:none;color:var(--dim);font-size:15px;line-height:1;cursor:grab;touch-action:none}.grip:hover{color:var(--txt)}
+.ord{display:flex;gap:5px;margin-top:6px}
+.ord>*{flex:1 1 0;min-width:0;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--in);color:var(--txt);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.15;text-align:center;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ord>.fixed{opacity:.55;cursor:default}
+.ord svg{width:22px;height:22px;fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.drag{cursor:grabbing!important}.ord .drag{border-color:var(--acc);background:var(--btn)}.tk.drag{background:var(--btn);border-radius:8px}
 .up{color:var(--ok)!important}.dn{color:var(--bad)!important}
 .themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 8px}
 .th{padding:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--in);text-align:left}
@@ -61,7 +67,7 @@ progress{width:100%;height:10px;margin-top:8px}
 #results button{display:block;width:100%;text-align:left;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px}
 #results button:hover{background:var(--in)}
 output{color:var(--txt);font-weight:600}
-@media(max-width:480px){.tk{gap:5px}.tk>input[type=text]{padding:8px 7px}.tk .px{flex-basis:54px}.tk .x{padding:6px 7px}.tk.head>.end{flex-basis:84px}.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
+@media(max-width:480px){.tk{gap:4px}.tk .hm,.tk.head>.hm{flex-basis:34px}.ord>*{font-size:11px}.tk>input[type=text]{padding:8px 6px}.tk .px{flex-basis:54px}.tk .x{padding:6px 7px}.tk.head>.end{flex-basis:83px}.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
 [hidden]{display:none!important}
 .up2{align-items:center;flex-wrap:wrap}.up2 input{flex:1 1 180px}
 </style>
@@ -86,6 +92,13 @@ output{color:var(--txt);font-weight:600}
   <h2>Modules</h2>
   <div id="mods" class="mods"></div>
   <p class="hint">What you switch off disappears from the screen and stops working: alarms don't ring, a running timer ends, and no weather or prices are downloaded. Its settings are kept.</p>
+</section>
+
+<section id="ordS">
+  <h2>Order on the screen</h2>
+  <div><h3 style="margin-top:0">Tiles on Home</h3><div id="ordC" class="ord"></div></div>
+  <div><h3>Icons at the bottom</h3><div id="ordI" class="ord"></div></div>
+  <p class="hint">Drag them into place, or select one and use the arrow keys. The board's BOOT button and the automatic change of screens follow the icons.</p>
 </section>
 
 <section>
@@ -143,7 +156,7 @@ output{color:var(--txt);font-weight:600}
   <h2>Markets</h2>
   <div id="tickers"></div>
   <button id="addTk" onclick="addTicker()">Add symbol</button>
-  <p class="hint">The ticked ones take turns on Home. The Markets screen shows them all.</p>
+  <p class="hint">The ticked ones take turns on Home. The Markets screen shows them all. Drag the dots to change the order.</p>
   <p class="hint">Symbols as on <a href="https://finance.yahoo.com/lookup" target="_blank" rel="noopener">Yahoo Finance</a>: <b>AAPL</b>, <b>VFV.TO</b> (Toronto), <b>^GSPC</b> (index), <b>GC=F</b> (gold), <b>BTC-USD</b>, <b>CAD=X</b> (US dollar in Canadian). The second box is the name on the screen; it may stay empty.</p>
   <label for="quoteMin">Update prices every (min)</label><input id="quoteMin" type="number" min="1" max="60">
   <p class="hint">Less often while all the markets on your list are closed. Prices can be delayed.</p>
@@ -246,7 +259,7 @@ const THEMES=[
  {n:'Forest',bg:'#07120A',card:'#142519',text:'#F1F7EA',dim:'#93AE96',acc:'#D9C35A'},
  {n:'Paper',bg:'#EFEADD',card:'#FFFDF6',text:'#22252D',dim:'#676B78',acc:'#B84A08'}];
 
-let cfg=null,alarms=[],tickers=[],theme=0,quotes={};
+let cfg=null,alarms=[],tickers=[],cardOrder=[],iconOrder=[],theme=0,quotes={};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=2800){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),ms)}
 async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
@@ -274,7 +287,7 @@ $('alarms').addEventListener('change',e=>{const d=e.target.dataset,a=alarms[d.i]
 $('alarms').addEventListener('input',e=>{const d=e.target.dataset;if(d.k==='l'&&alarms[d.i])alarms[d.i].label=e.target.value.trim()});
 function addAlarm(){alarms.push({h:7,m:0,days:62,on:true,label:''});drawAlarms();dirty()}
 function drawTickers(){
-  $('tickers').innerHTML=(tickers.length?'<div class="tk head" aria-hidden="true"><span class="hm">Home</span><span>Symbol</span><span>Name</span><span class="end"></span></div>':'')+tickers.map((t,i)=>`<div class="tk"><label class="hm" title="Show on Home"><input type="checkbox" data-i="${i}" data-k="home" ${t.home?'checked':''} aria-label="Show ${esc(t.s)||'this symbol'} on Home"></label><input type="text" value="${esc(t.s)}" maxlength="15" placeholder="Symbol" data-i="${i}" data-k="s" aria-label="Symbol" autocapitalize="characters" spellcheck="false">
+  $('tickers').innerHTML=(tickers.length?'<div class="tk head" aria-hidden="true"><span class="grip"></span><span class="hm">Home</span><span>Symbol</span><span>Name</span><span class="end"></span></div>':'')+tickers.map((t,i)=>`<div class="tk" data-n="${i}"><button class="grip" title="Drag to move" aria-label="Move ${esc(t.s)||'this symbol'}: arrow up or down">&#8942;&#8942;</button><label class="hm" title="Show on Home"><input type="checkbox" data-i="${i}" data-k="home" ${t.home?'checked':''} aria-label="Show ${esc(t.s)||'this symbol'} on Home"></label><input type="text" value="${esc(t.s)}" maxlength="15" placeholder="Symbol" data-i="${i}" data-k="s" aria-label="Symbol" autocapitalize="characters" spellcheck="false">
     <input type="text" value="${esc(t.n)}" maxlength="12" placeholder="Name" data-i="${i}" data-k="n" aria-label="Name on the screen">
     <span class="px" data-s="${esc(t.s)}"></span>
     <button class="x" onclick="tickers.splice(${i},1);drawTickers();dirty()" aria-label="Remove">&times;</button></div>`).join('')||'<p class="hint">The list is empty.</p>';
@@ -289,6 +302,34 @@ function drawPrices(){document.querySelectorAll('.px').forEach(e=>{const q=quote
   e.className='px'+(q&&q.price!=null?(q.pct>=0?' up':' dn'):'');
   e.textContent=q&&q.price!=null?(q.pct>=0?'+':'')+q.pct.toFixed(2)+'%':q?'no price':''})}
 
+// ---- order: drag, or arrow keys ----
+// The others step aside while the dragged one stays put in the page: moving
+// that one would end the touch. done() gets the data-n values in their new order.
+function sortable(box,grip,across,done){
+  let it=null,moved=false;
+  const c=e=>{const r=e.getBoundingClientRect();return across?r.left+r.width/2:r.top+r.height/2};
+  const near=d=>{let e=it;do e=d<0?e.previousElementSibling:e.nextElementSibling;while(e&&e.hidden);return e&&e.dataset.n!==undefined?e:null};
+  const step=d=>{const e=near(d);if(!e)return false;d<0?it.after(e):it.before(e);return moved=true};
+  const end=()=>{const l=it;it=null;l.classList.remove('drag');if(moved)done([...box.children].filter(e=>e.dataset.n!==undefined).map(e=>+e.dataset.n))};
+  const pick=e=>{const g=e.target.closest(grip);return g&&box.contains(g)&&g.closest('[data-n]')};
+  box.addEventListener('pointerdown',e=>{if(it||e.button||!(it=pick(e)))return;moved=false;it.classList.add('drag');
+    const id=e.pointerId,mv=e=>{if(e.pointerId!==id)return;const p=across?e.clientX:e.clientY,mid=n=>(c(it)+c(n))/2;let n;  // over the border between the two
+      while((n=near(-1))&&p<mid(n))step(-1);
+      while((n=near(1))&&p>mid(n))step(1)};
+    const up=e=>{if(e.pointerId!==id)return;for(const t of['pointerup','pointercancel'])removeEventListener(t,up);removeEventListener('pointermove',mv);end()};
+    addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+  box.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d||it||!(it=pick(e)))return;
+    e.preventDefault();const n=[...box.children].indexOf(it);moved=false;const e2=near(d),to=e2?[...box.children].indexOf(e2):n;step(d);end();
+    const t=box.children[to];(t.matches(grip)?t:t.querySelector(grip)).focus()});
+}
+const ICONS=['<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>','<path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 10.5A3.8 3.8 0 0 0 7 18z"/>','<path d="M19 14.5A8 8 0 1 1 10 4.5a6.5 6.5 0 0 0 9 10z"/>',
+  '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 6 8 12v5M16 3.5c0 5-8 6-8 12v5"/>','<path d="M5 17h14c-1.8-2-1.8-4-1.8-6.5a5.2 5.2 0 0 0-10.4 0C6.8 13 6.8 15 5 17zM10.5 20.5h3"/>','<path d="M3 17l6-6 4 4 8-9"/>'];
+const chip=(i,fix)=>`<${fix?'span class="fixed"':`button data-n="${i}" data-mod="${i}" aria-label="Move ${SCREENS[i]}: arrow left or right"`}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[i]}</svg>${SCREENS[i]}</${fix?'span':'button'}>`;
+function drawOrder(){$('ordC').innerHTML=cardOrder.map(i=>chip(i)).join('');$('ordI').innerHTML=chip(0,true)+iconOrder.map(i=>chip(i)).join('');modUI()}
+sortable($('ordC'),'button',true,o=>{cardOrder=o;drawOrder();dirty()});
+sortable($('ordI'),'button',true,o=>{iconOrder=o;drawOrder();dirty()});
+sortable($('tickers'),'.grip',false,o=>{tickers=o.map(i=>tickers[i]);drawTickers();dirty()});
+
 // ---- form ----
 function buildThemes(){$('themes').innerHTML=THEMES.map((t,i)=>`<button class="th" data-i="${i}" onclick="pickTheme(${i})"><span class="pv" style="background:${t.bg};color:${t.text}">10:08
   <i style="background:${t.card};color:${t.dim}">Sun <span style="color:${t.acc}">7:42</span></i></span><span class="nm">${t.n}</span></button>`).join('')}
@@ -298,7 +339,9 @@ function pickTheme(i){theme=i;themeUI();live({theme:i})}
 async function live(o){try{await post(o);Object.assign(cfg,o);dirty();shotSoon(300)}catch(e){toast('Not saved: '+e.message)}}
 // the settings of a module that is off are out of the way
 const mods=()=>[...document.querySelectorAll('.md')].reduce((m,e)=>e.checked?m|1<<e.value:m,0);
-function modUI(){const m=mods();document.querySelectorAll('[data-mod]').forEach(e=>e.hidden=!(m>>e.dataset.mod&1))}
+function modUI(){const m=mods();document.querySelectorAll('[data-mod]').forEach(e=>e.hidden=!(m>>e.dataset.mod&1));
+  // nothing to put in order
+  const some=['ordC','ordI'].map(k=>{const s=!!$(k).querySelector('button:not([hidden])');$(k).parentNode.hidden=!s;return s});$('ordS').hidden=!some.includes(true)}
 function idleUI(){$('rot').hidden=$('idleMode').value!=='2';$('idleS').style.visibility=$('idleMode').value==='0'?'hidden':''}
 const outs=()=>['volume','brightness','colorStrength','warmth'].forEach(k=>$(k+'V').value=k==='brightness'?Math.round($(k).value/2.55)+'%':$(k).value);
 function fill(c){
@@ -307,7 +350,7 @@ function fill(c){
   NUMS.concat(STRS).forEach(k=>$(k).value=c[k]);
   if(!c.locSet)$('lat').value=$('lon').value='';else{$('lat').value=+c.lat.toFixed(4);$('lon').value=+c.lon.toFixed(4)}
   $('noLoc').hidden=c.locSet;
-  alarms=copy(c.alarms);tickers=copy(c.tickers);theme=c.theme;
+  alarms=copy(c.alarms);tickers=copy(c.tickers);cardOrder=copy(c.cardOrder);iconOrder=copy(c.iconOrder);theme=c.theme;
   drawAlarms();drawTickers();themeUI();
   $('presets').innerHTML=c.presets.map((p,i)=>`<input type="number" class="pr" min="1" max="1439" value="${p}" aria-label="Timer button ${i+1}">`).join('');
   $('mods').innerHTML=MODS.map(([b,n])=>`<label class="chk"><input type="checkbox" class="md" value="${b}" ${c.modules>>b&1?'checked':''}>${n}</label>`).join('');
@@ -318,7 +361,7 @@ function fill(c){
   const s=$('tzSel');
   s.innerHTML=ZONES.map(z=>`<option value="${z}">${z.replace(/_/g,' ')}</option>`).join('')+'<option value="">Other (POSIX rule)</option>';
   s.value=ZONES.includes(c.tzName)?c.tzName:'';tzUI(true);
-  outs();idleUI();mapUI();modUI();
+  outs();idleUI();mapUI();drawOrder();
   if(!c.locSet&&c.tzName==='UTC')detectTz(true);  // first set-up
   dirty();
 }
@@ -333,7 +376,7 @@ function changes(){
   put('tzName',$('tzSel').value);
   put('presets',[...document.querySelectorAll('.pr')].map((e,i)=>+e.value||cfg.presets[i]));
   put('rotateMask',[...document.querySelectorAll('.rm')].reduce((m,e)=>e.checked?m|1<<e.value:m,0)||1);
-  put('modules',mods());
+  put('modules',mods());put('cardOrder',cardOrder);put('iconOrder',iconOrder);
   put('alarms',alarms);put('tickers',tickers.filter(t=>t.s));
   if($('webPass').value)o.webPass=$('webPass').value;
   return o;
@@ -398,7 +441,7 @@ $('shot').addEventListener('click',async e=>{const r=$('shot').getBoundingClient
   await act(`tap&x=${Math.floor((e.clientX-r.left)/r.width*320)}&y=${Math.floor((e.clientY-r.top)/r.height*240)}`);
   setTimeout(reload,2200)});
 // alarms or settings may have been changed on the device
-async function reload(){if(cfg&&!saving&&clean()&&!document.activeElement.matches('main input'))try{fill(await api('/api/config'))}catch(e){}}
+async function reload(){if(cfg&&!saving&&!document.querySelector('.drag')&&clean()&&!document.activeElement.matches('main input'))try{fill(await api('/api/config'))}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()});
 
 const UPD={checking:'New version installed. Checking that it works takes about a minute; keep the device powered.',

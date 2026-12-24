@@ -31,6 +31,9 @@ void configDefaults(Settings& s) {
   s.idleSec = 60;
   s.rotateMask = 1 << SC_HOME | 1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_MARKETS;
   s.modules = MOD_ALL;
+  const uint8_t C[] = {SC_WEATHER, SC_SKY, SC_MARKETS};
+  memcpy(s.cardOrder, C, sizeof(C));
+  for (int i = 1; i < SC_COUNT; i++) s.iconOrder[i - 1] = i;
   s.led = true;
   s.calX0 = 200; s.calX1 = 3700; s.calY0 = 240; s.calY1 = 3800;
   strlcpy(s.hostname, "almanac", sizeof(s.hostname));
@@ -69,6 +72,9 @@ void configToJson(const Settings& s, JsonObject o, bool secrets) {
   o["nightFrom"] = s.nightFrom; o["nightTo"] = s.nightTo; o["nightBrightness"] = s.nightBrightness;
   o["idleMode"] = s.idleMode; o["idleSec"] = s.idleSec; o["rotateMask"] = s.rotateMask;
   o["modules"] = s.modules;
+  JsonArray co = o["cardOrder"].to<JsonArray>(), io = o["iconOrder"].to<JsonArray>();
+  for (uint8_t i : s.cardOrder) co.add(i);
+  for (uint8_t i : s.iconOrder) io.add(i);
   o["flip"] = s.flip; o["invert"] = s.invert; o["led"] = s.led;
   o["calX0"] = s.calX0; o["calX1"] = s.calX1; o["calY0"] = s.calY0; o["calY1"] = s.calY1;
   o["hostname"] = s.hostname;
@@ -93,6 +99,23 @@ static bool num(JsonVariantConst v, T& dst, double lo, double hi) {
 static bool flag(JsonVariantConst v, bool& dst) {
   if (!v.is<bool>() || v.as<bool>() == dst) return false;
   dst = v.as<bool>();
+  return true;
+}
+
+// A new order of what is in dst. What is unknown or there twice is skipped,
+// what is missing follows at the end, so nothing can get lost.
+static bool order(JsonVariantConst v, uint8_t* dst, int n) {
+  if (!v.is<JsonArrayConst>()) return false;
+  uint8_t out[SC_COUNT];
+  int k = 0;
+  auto add = [&](int id) {
+    if (memchr(dst, id, n) && !memchr(out, id, k)) out[k++] = id;
+  };
+  for (JsonVariantConst x : v.as<JsonArrayConst>())
+    if (x.is<uint8_t>()) add(x.as<uint8_t>());
+  for (int i = 0; i < n; i++) add(dst[i]);
+  if (!memcmp(out, dst, n)) return false;
+  memcpy(dst, out, n);
   return true;
 }
 
@@ -192,6 +215,8 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
   ch(num(o["idleSec"], s.idleSec, 5, 3600));
   ch(num(o["rotateMask"], s.rotateMask, 1, (1 << SC_COUNT) - 1));
   ch(num(o["modules"], s.modules, 0, MOD_ALL), CHG_MODULES);
+  ch(order(o["cardOrder"], s.cardOrder, HOME_CARDS));
+  ch(order(o["iconOrder"], s.iconOrder, SC_COUNT - 1));
   ch(flag(o["flip"], s.flip), CHG_DISPLAY);
   ch(flag(o["invert"], s.invert), CHG_DISPLAY);
   ch(flag(o["led"], s.led));

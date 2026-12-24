@@ -9,4 +9,5 @@ bool weatherParse(const JsonDocument& d, Weather& w);
 
 void quotesUrl(char* b, size_t n, const Ticker* t);
 void quotesFilter(JsonDocument& f);
+void quotesMove(const Ticker* was, const Ticker* now, Quote* q);  // the list changed: prices stay with their symbols
 int quotesParse(const JsonDocument& d, const Ticker* t, Quote* q, uint32_t ts);  // number of prices found

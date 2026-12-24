@@ -1,5 +1,6 @@
 #include "feeds.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 static float num(JsonVariantConst v, float def = NAN) { return v.is<float>() ? v.as<float>() : def; }
@@ -129,4 +130,15 @@ int quotesParse(const JsonDocument& d, const Ticker* t, Quote* out, uint32_t ts)
       if (!strcasecmp(t[j].symbol, sym)) { out[j] = q; found++; }
   }
   return found;
+}
+
+void quotesMove(const Ticker* was, const Ticker* now, Quote* q) {
+  Quote* old = (Quote*)malloc(sizeof(Quote) * MAX_TICKERS);  // too much for the stack
+  if (old) memcpy(old, q, sizeof(Quote) * MAX_TICKERS);
+  memset(q, 0, sizeof(Quote) * MAX_TICKERS);
+  if (!old) return;  // they are fetched again anyway
+  for (int i = 0; i < MAX_TICKERS; i++)
+    for (int j = 0; now[i].symbol[0] && j < MAX_TICKERS; j++)
+      if (!strcmp(now[i].symbol, was[j].symbol)) { q[i] = old[j]; break; }
+  free(old);
 }

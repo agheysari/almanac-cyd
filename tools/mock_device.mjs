@@ -14,14 +14,14 @@ const base = () => ({
   snoozeMin: 9, ringMin: 10, volume: 70, hourBeep: 0, presets: [3, 5, 10, 25],
   tickers: [{ s: 'SPY', n: '', home: true }, { s: 'GC=F', n: 'Gold', home: true }, { s: 'BTC-USD', n: 'Bitcoin', home: false }, { s: 'NOPE', n: '', home: true }],
   quoteMin: 2, theme: 0, brightness: 200, colorStrength: 50, warmth: 50, nightDim: true, nightClock: true,
-  nightFrom: 22, nightTo: 7, nightBrightness: 12, idleMode: 1, idleSec: 60, rotateMask: 39, modules: 126, flip: false, invert: false,
+  nightFrom: 22, nightTo: 7, nightBrightness: 12, idleMode: 1, idleSec: 60, rotateMask: 39, modules: 126, cardOrder: [1, 2, 5], iconOrder: [1, 2, 3, 4, 5], flip: false, invert: false,
   led: true, calX0: 200, calX1: 3700, calY0: 240, calY1: 3800, hostname: 'almanac',
   tz: 'EST5EDT,M3.2.0,M11.1.0', tzName: 'America/New_York', webPassSet: false,
 });
 let cfg = base();
 const started = Date.now();
 const status = () => ({
-  fw: '1.6.0', update: 'ok', ip: '192.168.x.x', ssid: 'your Wi-Fi', rssi: -55, uptime: (Date.now() - started) / 1000 | 0,
+  fw: '1.7.0', update: 'ok', ip: '192.168.x.x', ssid: 'your Wi-Fi', rssi: -55, uptime: (Date.now() - started) / 1000 | 0,
   heap: 120000, minHeap: 80000, panel: 'ST7789', frameMs: 60, screen: 'Home', ringing: false, clock: true,
   time: '2026-12-23 10:08:00', nextAlarm: '2026-12-24 07:00:00',
   weather: !(cfg.modules & 2) ? { status: 'off' } : cfg.locSet ? { status: 'ok', temp: 3.4, cond: 'Cloudy', age: 200 } : { status: 'no location' }, quoteStatus: 'ok',

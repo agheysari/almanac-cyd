@@ -10,6 +10,7 @@ void uiTouch(bool down, int x, int y);  // call on every loop
 void uiButton();                        // BOOT button
 void uiTap(int x, int y);               // a tap from the settings page
 void uiRedraw();
+void uiTickersMoved(const struct Ticker* was);  // an open chart stays with its symbol
 void uiSaveNow();                       // changes made on the screen are saved a moment later; this does it now
 void uiShow(uint8_t screen);
 void uiCapture(void (*out)(const uint8_t* data, size_t len));

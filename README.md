@@ -24,7 +24,7 @@ The pictures were made by the simulator (see [For developers](#for-developers)) 
 
 ## Screens
 
-Tap an icon at the bottom to change screen, or press the board's **BOOT** button for the next one. Away from Home, the time takes the place of the Home icon; tapping it goes Home. Hold **+**, **−** or an arrow to go faster.
+Tap an icon at the bottom to change screen, or press the board's **BOOT** button for the next one. You can change the order of the icons; Home is always first. Away from Home, the time takes the place of the Home icon; tapping it goes Home. Hold **+**, **−** or an arrow to go faster.
 
 ### Home
 
@@ -153,16 +153,17 @@ Weather, Sun and moon, Timer, Alarms, Calendar and Markets can each be switched 
 
 Open `http://almanac.local`, or the address behind the icon at the top right of Home. Changes work as soon as you save; only a new address needs a restart.
 
-<p align="center"><img src="docs/images/settings.jpg" width="800" alt="Settings page: live picture of the screen, modules, alarms, clock, watchlist and themes"></p>
+<p align="center"><img src="docs/images/settings.jpg" width="800" alt="Settings page: live picture of the screen, modules, order of tiles and icons, clock, watchlist and themes"></p>
 
 <img src="docs/images/settings-phone.jpg" width="260" align="right" alt="Settings page on a phone">
 
 - **Screen now:** a live picture. Tap it to press the same spot on the device.
 - **Modules:** switch the parts you don't use off.
+- **Order on the screen:** drag the tiles on Home and the icons at the bottom into the order you like.
 - **Alarms and sound:** time, days, name, snooze length, volume, a beep every hour (off, by day, or day and night), and sound tests.
 - **Location:** search or coordinates, and the time zone.
 - **Clock and weather:** 12 or 24 hours, seconds on Home, the time on every screen, °C or °F, wind in km/h, mph, kt or m/s, and the four timer buttons.
-- **Markets:** the watchlist, which symbols take turns on Home, and how often prices are updated. With none ticked, Home has no Markets card.
+- **Markets:** the watchlist and its order, which symbols take turns on Home, and how often prices are updated. With none ticked, Home has no Markets card.
 - **Look:** theme, brightness, colour strength and warmth.
 - **When nobody touches it:** stay, go to Home, or change screens in turn; night hours.
 - **Device:** turn the screen 180°, invert colours, address, page password, touch calibration, restart, firmware update.

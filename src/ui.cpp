@@ -222,7 +222,7 @@ static void idle() {
   } else if (now - sLastRotate > max<uint32_t>(gCfg.idleSec, 5) * 1000UL) {
     sLastRotate = now;
     uint8_t turn = gCfg.rotateMask & gCfg.screens();
-    uiNext(turn ? turn : 1 << SC_HOME);
+    uiNext(gCfg, turn ? turn : 1 << SC_HOME);
     gUi.page = gUi.screen == SC_MARKETS ? gUi.page + 1 : gUi.page;
     sDirty = true;
   }
@@ -281,8 +281,15 @@ void uiButton() {
   sLastTouch = sLastRotate = millis();
   if (f.ring) uiEvent(f.ring == RK_ALARM ? EV_SNOOZE : EV_STOP);
   else if (gUi.mode == MD_NIGHT) uiGo(SC_HOME);
-  else uiNext(gCfg.screens());
+  else uiNext(gCfg, gCfg.screens());
   sDirty = true;
+}
+
+void uiTickersMoved(const Ticker* was) {
+  if (gUi.mode != MD_QUOTE) return;
+  for (int i = 0; i < MAX_TICKERS; i++)
+    if (!strcmp(gCfg.tickers[i].symbol, was[gUi.sel].symbol)) { gUi.sel = i; return; }
+  gUi.mode = MD_SCREENS;
 }
 
 void uiShow(uint8_t screen) {

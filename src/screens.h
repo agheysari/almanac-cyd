@@ -60,7 +60,7 @@ void drawFrame(Canvas& c, Frame& f);                    // call once per strip
 void drawMessage(Canvas& c, uint8_t theme, const char* title, const char* const* lines, int n, int big);
 bool uiTapAt(Frame& f, int x, int y, bool held);        // held: repeat while the finger stays down
 void uiGo(uint8_t screen);
-void uiNext(uint8_t mask);
+void uiNext(const Settings& s, uint8_t mask);  // the next one in the bar that is in the mask
 
 struct Zone { int16_t x, y, w, h; uint8_t act; int8_t arg; bool rep; };
 extern Zone gZones[40];

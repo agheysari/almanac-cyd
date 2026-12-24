@@ -236,7 +236,8 @@ static void navBar(Canvas& c, Frame& f) {
   const uint8_t scr = f.cfg->screens();
   const int n = __builtin_popcount(scr);
   if (n == 1 && gUi.mode == MD_SCREENS) return;  // only Home is left
-  for (int i = 0, k = 0; i < SC_COUNT; i++) {
+  for (int j = 0, k = 0; j < SC_COUNT; j++) {
+    const int i = f.cfg->icon(j);
     if (!(scr >> i & 1)) continue;
     int x0 = k * SCR_W / n, x1 = (k + 1) * SCR_W / n, cx = (x0 + x1) / 2;
     k++;
@@ -470,7 +471,7 @@ static void home(Canvas& c, Frame& f) {
   // cards: three fill the width, two are wider, a single one is in the middle
   const int Y = 128, H = 72, n = __builtin_popcount(cards), cw = n == 3 ? 96 : 148, pad = n == 3 ? 0 : 12, W = cw - 2 * pad;
   int cx = (SCR_W - n * cw - (n - 1) * 8) / 2 + pad;  // left edge of the card's contents
-  for (int i = SC_WEATHER; i < SC_COUNT; i++) {
+  for (uint8_t i : s.cardOrder) {
     if (!(cards >> i & 1)) continue;
     c.roundRect(cx - pad, Y, cw, H, 9, CARD);
     zone(c, cx - pad, Y, cw, H, A_NAV, i);
@@ -1083,10 +1084,12 @@ void uiGo(uint8_t screen) {
   gUi.screen = screen < SC_COUNT ? screen : 0;
 }
 
-void uiNext(uint8_t mask) {
+void uiNext(const Settings& s, uint8_t mask) {
   if (gUi.mode != MD_SCREENS) { gUi.mode = MD_SCREENS; return; }
+  int at = 0;
+  while (at < SC_COUNT - 1 && s.icon(at) != gUi.screen) at++;
   for (int i = 1; i <= SC_COUNT; i++) {
-    int n = (gUi.screen + i) % SC_COUNT;
+    int n = s.icon((at + i) % SC_COUNT);
     if (mask & (1 << n)) { uiGo(n); return; }
   }
 }

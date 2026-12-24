@@ -249,6 +249,9 @@ extern "C" int sim_tests() {
   configDefaults(s);
   s.alarms[0] = mk(6, 45, 0x3E, true, true, "Caf\xC3\xA9");
   strcpy(s.webPass, "secret");
+  const uint8_t CO[] = {5, 1, 2}, IO[] = {4, 5, 1, 3, 2};
+  memcpy(s.cardOrder, CO, 3);
+  memcpy(s.iconOrder, IO, 5);
   s.homeTickers = 0xFF & ~2;  // the second one not on Home
   JsonDocument d;
   configToJson(s, d.to<JsonObject>(), true);
@@ -257,6 +260,7 @@ extern "C" int sim_tests() {
   JsonDocument d2;
   configToJson(r, d2.to<JsonObject>(), true);
   check(d == d2 && !strcmp(r.webPass, "secret"), "settings don't survive saving");
+  check(!memcmp(r.cardOrder, CO, 3) && !memcmp(r.iconOrder, IO, 5), "orders don't survive saving");
   check(r.onHome(0) && !r.onHome(1) && r.onHome(2) && !r.onHome(7), "shown on Home: %02x", r.homeTickers);
   check(configFromJson(r, d.as<JsonObjectConst>()) == 0, "unchanged settings count as a change");
   configToJson(s, d.to<JsonObject>(), false);
@@ -457,9 +461,9 @@ extern "C" int sim_modules(int now32) {
   draw("modules-timer");
   timer.cancel();
   uiGo(SC_HOME);
-  uiNext(cfg.screens());
+  uiNext(cfg, cfg.screens());
   check(gUi.screen == SC_TIMER, "next skips what is off");
-  uiNext(cfg.screens());
+  uiNext(cfg, cfg.screens());
   check(gUi.screen == SC_HOME, "and comes round");
   Settings s = cfg;
   JsonDocument d;
@@ -542,6 +546,86 @@ extern "C" int sim_home_tickers(int now32) {
   deserializeJson(d, "{\"tickers\":[{\"s\":\"SPY\",\"n\":\"\"},{\"s\":\"QQQ\",\"n\":\"\"}]}");
   configFromJson(s, d.as<JsonObjectConst>());
   check(s.onHome(0) && s.onHome(1) && !s.onHome(2), "a list from before");
+  return fails;
+}
+
+// The order of cards, icons and symbols
+static bool sameOrder(const uint8_t* a, std::initializer_list<int> b) {
+  for (int x : b) if (*a++ != x) return false;
+  return true;
+}
+extern "C" int sim_order(int now32) {
+  demo(now32);
+  static uint16_t part[6][96 * 72];
+  auto grab = [&](int slot, uint16_t* out) {
+    Canvas w = {whole, 0, SCR_H};
+    drawFrame(w, f);
+    for (int y = 0; y < 72; y++) memcpy(out + y * 96, whole + (128 + y) * SCR_W + 8 + slot * 104, 96 * 2);
+  };
+  for (int i = 0; i < 3; i++) grab(i, part[i]);
+  // every order of the cards: the same three pictures, elsewhere, and they open the right screen
+  const uint8_t ID[] = {SC_WEATHER, SC_SKY, SC_MARKETS};
+  for (int a = 0; a < 3; a++)
+    for (int b = 0; b < 3; b++) {
+      if (a == b) continue;
+      const int o[] = {a, b, 3 - a - b};
+      for (int i = 0; i < 3; i++) cfg.cardOrder[i] = ID[o[i]];
+      draw("");
+      for (int i = 0; i < 3; i++) {
+        grab(i, part[3]);
+        int odd = 0;  // the shades at a slanted edge may differ by one step with the place
+        for (int k = 0; k < 96 * 72; k++) odd += part[3][k] != part[o[i]][k];
+        check(odd < 60, "card %d in place %d: %d pixels differ", o[i], i, odd);
+        uiGo(SC_HOME);
+        check(tap(8 + i * 104 + 48, 164) && gUi.screen == ID[o[i]], "card %d in place %d opens %d", o[i], i, gUi.screen);
+        uiGo(SC_HOME);
+      }
+    }
+  // the bar: Home first, the others as set, and "next" goes the same way
+  const uint8_t IO[] = {SC_MARKETS, SC_TIMER, SC_WEATHER, SC_ALARMS, SC_SKY};
+  memcpy(cfg.iconOrder, IO, sizeof(IO));
+  draw("order");
+  for (int i = 0; i < SC_COUNT; i++) {
+    int want = i ? IO[i - 1] : (int)SC_HOME;
+    check(tap(i * 53 + 26, 225) && gUi.screen == want, "icon %d opens %d", i, gUi.screen);
+    uiNext(cfg, cfg.screens());
+    check(gUi.screen == (i < 5 ? IO[i] : (int)SC_HOME), "after %d comes %d", want, gUi.screen);
+  }
+  cfg.modules = MOD_ALL & ~(1 << SC_TIMER | 1 << SC_SKY);
+  uiGo(SC_HOME);
+  draw("order-modules");
+  check(tap(3 * 80 + 40, 225) && gUi.screen == SC_ALARMS, "last of four: %d", gUi.screen);
+  uiGo(SC_MARKETS);
+  uiNext(cfg, cfg.screens());
+  check(gUi.screen == SC_WEATHER, "skips what is off");
+  cfg.modules = MOD_ALL;
+
+  // from the page: nonsense can't lose or double anything
+  Settings s;
+  configDefaults(s);
+  check(sameOrder(s.cardOrder, {1, 2, 5}) && sameOrder(s.iconOrder, {1, 2, 3, 4, 5}), "as before by default");
+  JsonDocument d;
+  auto set = [&](const char* js) { deserializeJson(d, js); return configFromJson(s, d.as<JsonObjectConst>()); };
+  check(set("{\"cardOrder\":[5,1,2],\"iconOrder\":[5,4,3,2,1]}") == CHG_ANY && sameOrder(s.cardOrder, {5, 1, 2}) && sameOrder(s.iconOrder, {5, 4, 3, 2, 1}), "new order");
+  check(!set("{\"cardOrder\":[5,1,2],\"iconOrder\":[5,4,3,2,1],\"theme\":0}"), "the same again is no change");
+  check(set("{\"cardOrder\":[2,2,0,3,99,-1,\"1\",null,300,2,2,2],\"iconOrder\":[0,3]}") && sameOrder(s.cardOrder, {2, 5, 1}) && sameOrder(s.iconOrder, {3, 5, 4, 2, 1}), "nonsense");
+  check(!set("{\"cardOrder\":[],\"iconOrder\":7}") && sameOrder(s.cardOrder, {2, 5, 1}), "nothing given");
+
+  // symbols: the prices move with them
+  Ticker was[MAX_TICKERS], now[MAX_TICKERS] = {};
+  static Quote q[MAX_TICKERS], q0[MAX_TICKERS];
+  memcpy(was, cfg.tickers, sizeof(was));
+  memcpy(q0, f.q, sizeof(q0));
+  const int P[] = {3, -1, 0, 7, 1};
+  for (int i = 0; i < 5; i++) {
+    if (P[i] < 0) strcpy(now[i].symbol, "NEW");
+    else now[i] = was[P[i]];
+  }
+  strcpy(now[0].name, "Coin");  // only another name
+  memcpy(q, q0, sizeof(q));
+  quotesMove(was, now, q);
+  for (int i = 0; i < 5; i++) check(P[i] < 0 ? !q[i].ts : q[i].ts && !memcmp(&q[i], &q0[P[i]], sizeof(Quote)), "price %d", i);
+  check(!q[5].ts && !q[6].ts && !q[7].ts, "prices of what is gone");
   return fails;
 }
 

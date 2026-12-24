@@ -4,7 +4,7 @@
 #include <time.h>
 
 #define FW_NAME    "Almanac"
-#define FW_VERSION "1.6.0"
+#define FW_VERSION "1.7.0"
 
 #define MAX_ALARMS  5
 #define MAX_TICKERS 8
@@ -14,6 +14,7 @@
 enum ScreenId : uint8_t { SC_HOME = 0, SC_WEATHER, SC_SKY, SC_TIMER, SC_ALARMS, SC_MARKETS, SC_COUNT };
 // Parts that can be switched off: a screen's own bit, and one more for the calendar. Home is always there.
 #define MOD_CALENDAR SC_COUNT
+#define HOME_CARDS   3    // weather, sun or moon, markets
 #define MOD_ALL      (((1 << (SC_COUNT + 1)) - 1) & ~(1 << SC_HOME))
 enum WindUnit : uint8_t { WU_KMH = 0, WU_MPH, WU_KT, WU_MS, WU_COUNT };
 enum HourBeep : uint8_t { HB_OFF = 0, HB_DAY, HB_ALWAYS, HB_COUNT };  // HB_DAY: not in the night hours
@@ -56,6 +57,9 @@ struct Settings {
   uint8_t modules;        // bit per ScreenId and MOD_CALENDAR
   bool has(uint8_t m) const { return m == SC_HOME || (modules >> m & 1); }
   uint8_t screens() const { return (modules | 1 << SC_HOME) & ((1 << SC_COUNT) - 1); }
+  uint8_t cardOrder[HOME_CARDS];    // ScreenIds, from left to right
+  uint8_t iconOrder[SC_COUNT - 1];  // the same for the bar, after Home
+  uint8_t icon(int i) const { return i ? iconOrder[i - 1] : (uint8_t)SC_HOME; }
   bool flip, invert, led;
   int16_t calX0, calX1, calY0, calY1;  // raw touch values at the screen edges
   char hostname[33];

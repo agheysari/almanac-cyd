@@ -3,6 +3,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include "app.h"
+#include "feeds.h"
 #include "net.h"
 #include "panel.h"
 #include "rollback.h"
@@ -40,13 +41,16 @@ static void postConfig() {
   JsonDocument in;
   if (deserializeJson(in, server.arg("plain")) || !in.is<JsonObject>()) return sendOk(false, 400);
   lockData();
+  Ticker was[MAX_TICKERS];
+  memcpy(was, gCfg.tickers, sizeof(was));
   uint32_t c = configFromJson(gCfg, in.as<JsonObjectConst>());
   if (c & CHG_PLACE) {  // the old forecast is for somewhere else
     gFeeds.wx.ts = 0;
     gFeeds.wxFailed = false;
   }
   if (c & CHG_TICKERS) {
-    memset(gFeeds.q, 0, sizeof(gFeeds.q));
+    quotesMove(was, gCfg.tickers, gFeeds.q);
+    uiTickersMoved(was);
     gFeeds.quoteFailed = false;
   }
   unlockData();
