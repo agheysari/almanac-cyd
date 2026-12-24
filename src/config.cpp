@@ -14,9 +14,8 @@ void configDefaults(Settings& s) {
   s.volume = 70;
   const uint16_t P[] = {3, 5, 10, 25};
   memcpy(s.presets, P, sizeof(P));
-  static const char* const T[][2] = {{"VFV.TO", "VFV"}, {"QQC.TO", "QQC"}, {"CSU.TO", "CSU"}, {"TOI.V", "TOI"},
-                                     {"SPY", ""}, {"QQQ", ""}, {"GC=F", "Gold"}, {"BTC-USD", "Bitcoin"}};
-  for (int i = 0; i < MAX_TICKERS; i++) {
+  static const char* const T[][2] = {{"SPY", ""}, {"QQQ", ""}, {"GC=F", "Gold"}, {"BTC-USD", "Bitcoin"}};
+  for (int i = 0; i < 4; i++) {
     strlcpy(s.tickers[i].symbol, T[i][0], sizeof(s.tickers[i].symbol));
     strlcpy(s.tickers[i].name, T[i][1], sizeof(s.tickers[i].name));
   }

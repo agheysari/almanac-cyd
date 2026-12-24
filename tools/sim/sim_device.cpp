@@ -4,6 +4,7 @@
 #include "../../src/ui.cpp"
 
 void check(bool ok, const char* fmt, ...);
+void fillTickers(Settings& s);
 extern "C" void host_frame(const char*, const uint16_t*);
 extern bool gDevice;
 
@@ -76,6 +77,7 @@ extern "C" void sim_device() {
   gDevice = true;
   gUi = Ui();
   configDefaults(gCfg);
+  fillTickers(gCfg);
   strcpy(gCfg.tz, "EST5EDT,M3.2.0,M11.1.0");
   gCfg.nightClock = gCfg.nightDim = false;
   uiBegin();

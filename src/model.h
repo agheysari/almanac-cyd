@@ -4,7 +4,7 @@
 #include <time.h>
 
 #define FW_NAME    "Almanac"
-#define FW_VERSION "1.5.1"
+#define FW_VERSION "1.5.2"
 
 #define MAX_ALARMS  5
 #define MAX_TICKERS 8

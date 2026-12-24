@@ -1,4 +1,4 @@
-# Almanac for the Cheap Yellow Display
+# Almanac: a smart desk clock for the Cheap Yellow Display
 
 **A desk clock that also knows the weather, the sun and moon, your alarms and the markets.** Almanac is firmware for the ESP32-2432S028R ("Cheap Yellow Display", 2.8" 320×240 touch screen). It needs Wi-Fi, but no account and no API key.
 
@@ -128,24 +128,26 @@ Weather, Sun and moon, Timer, Alarms, Calendar and Markets can each be switched 
 
 ## What you need
 
-- An **ESP32-2432S028R** board, the original (one micro-USB port) or the newer one (micro-USB and USB-C).
+- An **ESP32-2432S028R** board. These come with one of two display chips. Almanac was built and tested on a board with the **ST7789**. It also supports the **ILI9341**, but that hasn't been tried on a real board yet.
 - A USB **data** cable, for the first install only.
 - 2.4 GHz Wi-Fi. The board does not support 5 GHz.
 - For sound: a small **8 Ω speaker** (about 1 W) on the 2-pin **SPEAK** connector. The board has none of its own. Without one, an alarm only lights up the screen and flashes the light on the back.
 
 ## Install
 
-1. Install [PlatformIO](https://platformio.org/): the VS Code extension, or `pip install platformio`.
-2. Download this project, connect the board over USB, and run this in the project folder:
+1. Install [Git](https://git-scm.com/downloads), which the build uses to fetch a library, and [PlatformIO](https://platformio.org/): the VS Code extension, or `pip install platformio`.
+2. Download this project (**Code → Download ZIP** at the top of the page, or `git clone`), connect the board over USB, and run this in the project folder:
 
    ```
    pio run -e cyd -t upload
    ```
 
+   The firmware finds out which display chip you have.
+
 3. The screen shows a Wi-Fi network called `Almanac-XXXX`. Join it on your phone and choose your home Wi-Fi in the page that opens.
 4. Open `http://almanac.local` on a phone or PC. Set your **location**, check the **time zone** and save.
 
-**If the board runs SkyRadar now**, no cable is needed: upload Almanac's `firmware.bin` on SkyRadar's settings page. Almanac takes over the Wi-Fi, location, time zone, touch calibration and display settings on its first start. SkyRadar's own settings stay on the board, so you can go back by uploading SkyRadar's `firmware.bin` on Almanac's settings page.
+**If the board runs SkyRadar now** (my flight radar for the same board), no cable is needed: upload Almanac's `firmware.bin` on SkyRadar's settings page. Almanac takes over the Wi-Fi, location, time zone, touch calibration and display settings on its first start. SkyRadar's own settings stay on the board, so you can go back by uploading SkyRadar's `firmware.bin` on Almanac's settings page.
 
 ## Settings page
 
@@ -181,7 +183,8 @@ The page has no password until you set one, so anyone on your Wi-Fi can change s
 | Place search and map (settings page) | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | when you search |
 
 - Yahoo has no official free service for this. It has worked for years, but could change or stop without notice. Prices can be delayed. Don't trade on them.
-- The device sends your coordinates to Open-Meteo and your symbols to Yahoo, and nothing else.
+- **What it sends:** your location, rounded to about 1 km, to Open-Meteo; your symbols to Yahoo; and a request for the time to the time servers. A module that is off sends nothing. The map on the settings page is loaded from OpenStreetMap by your browser and shows the coordinates you entered.
+- The device doesn't check the security certificates of these servers. It sends them no passwords or keys.
 - Symbols are the ones on [Yahoo Finance](https://finance.yahoo.com/lookup): `AAPL`, `VFV.TO` for Toronto, `^GSPC` for an index, `GC=F` for gold, `BTC-USD`, `CAD=X`.
 
 ## Updating
@@ -239,6 +242,10 @@ This compiles the real code with the ESP32 compiler, runs it in a small interpre
 
 Decisions are recorded in [docs/adr](docs/adr/README.md).
 
+## Contact
+
+Project page: [github.com/agheysari/almanac-cyd](https://github.com/agheysari/almanac-cyd). For problems and ideas, please [open an issue](https://github.com/agheysari/almanac-cyd/issues). For a problem, include your firmware version and the `panel` value from `/api/status`, but leave out your Wi-Fi name and IP address.
+
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The letters and digits in `src/fonts.cpp` are drawn from Source Han Sans © Adobe, under the [SIL Open Font License 1.1](https://openfontlicense.org/).
+MIT, see [LICENSE](LICENSE). The letters and digits in `src/fonts.cpp` are drawn from Source Han Sans © Adobe, under the [SIL Open Font License 1.1](docs/licences/source-han-sans-OFL-1.1.txt). Weather and prices come from the providers above, under their own terms. Almanac is a hobby project: don't rely on it as your only alarm for something important, or on its prices for trading.

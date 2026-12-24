@@ -117,9 +117,19 @@ extern "C" void sim_init() {
   for (auto p = __init_array_start; p < __init_array_end; p++) (*p)();
 }
 
+// A full watchlist: the default one, and the rest of what was recorded
+void fillTickers(Settings& s) {
+  static const char* const MORE[][2] = {{"VFV.TO", "VFV"}, {"QQC.TO", "QQC"}, {"CSU.TO", "CSU"}, {"TOI.V", "TOI"}};
+  for (int i = 0; i < 4; i++) {
+    strcpy(s.tickers[4 + i].symbol, MORE[i][0]);
+    strcpy(s.tickers[4 + i].name, MORE[i][1]);
+  }
+}
+
 // Loads the recorded answers of the data services.
 extern "C" int sim_feeds(const char* wx, const char* quotes) {
   configDefaults(cfg);
+  fillTickers(cfg);
   JsonDocument filt, d;
   weatherFilter(filt);
   check(!deserializeJson(d, wx, DeserializationOption::Filter(filt)) && weatherParse(d, f.wx), "weather answer not understood");
@@ -137,7 +147,7 @@ extern "C" int sim_feeds(const char* wx, const char* quotes) {
   check(!weatherParse(d, w) && quotesParse(d, cfg.tickers, f.q, 2) == 0, "an error answer was accepted");
   char url[400];
   quotesUrl(url, sizeof(url), cfg.tickers);
-  check(strstr(url, "symbols=VFV.TO,QQC.TO,CSU.TO,TOI.V,SPY,QQQ,GC%3DF,BTC-USD") != nullptr, "url %s", url);
+  check(strstr(url, "symbols=SPY,QQQ,GC%3DF,BTC-USD,VFV.TO,QQC.TO,CSU.TO,TOI.V") != nullptr, "url %s", url);
   f.wx.ts = 1;
   return fails;
 }
@@ -274,6 +284,7 @@ extern "C" void sim_sun(const char* wx, int lat100, int lon100) {
 
 static void demo(time_t now) {
   configDefaults(cfg);
+  fillTickers(cfg);
   cfg.locSet = true;
   cfg.lat = 40.71f; cfg.lon = -74.01f;
   strcpy(cfg.locName, "New York");
@@ -287,7 +298,7 @@ static void demo(time_t now) {
   timer.setS = 300;
   f.wifi = true;
   f.rssi = -57;
-  f.ms = 125000;
+  f.ms = 101000;
   strcpy(f.ip, "192.168.1.20");
   strcpy(f.ssid, "your Wi-Fi");
   gUi = {};
@@ -308,7 +319,11 @@ extern "C" int sim_screens(int now32) {
   check(tap(290, 16) && gUi.page == 1, "page button");
   draw("markets2");
   check(tap(100, 60) && gUi.mode == MD_QUOTE, "ticker row");
+  draw("quote-cad");
+  int8_t sel = gUi.sel;
+  gUi.sel = 0;
   draw("quote");
+  gUi.sel = sel;
   tap(100, 100);
   check(gUi.mode == MD_SCREENS, "back from the chart");
   // Timer: pick a preset, run, pause
@@ -382,6 +397,7 @@ extern "C" int sim_screens(int now32) {
   // First start: nothing known yet
   demo(0);
   configDefaults(cfg);
+  fillTickers(cfg);
   Weather wx = f.wx;
   memset(&f.wx, 0, sizeof(f.wx));
   Quote keep[MAX_TICKERS];

@@ -1,6 +1,6 @@
 # Draws the fonts into src/fonts.cpp as 4-bit anti-aliased bitmaps.
 # Only needed to change a size or add characters; fonts.cpp is committed.
-# Needs Windows and "Source Han Sans JP" (SIL Open Font License 1.1) installed.
+# Needs Windows and "Source Han Sans JP" (SIL Open Font License 1.1, see docs/licences) installed.
 #   powershell -ExecutionPolicy Bypass -File tools/make_fonts.ps1
 Add-Type -AssemblyName PresentationCore, WindowsBase
 Add-Type -ReferencedAssemblies PresentationCore, WindowsBase, System.Xaml -TypeDefinition @'
