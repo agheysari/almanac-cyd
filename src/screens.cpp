@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 
-const char* const SCREEN_NAMES[SC_COUNT] = {"Home", "Weather", "Sky", "Timer", "Alarms", "Markets"};
+const char* const SCREEN_NAMES[SC_COUNT] = {"Home", "Weather", "Sky", "Timer", "Alarms", "Markets", "Calendar", "Stopwatch", "World clock"};
 
 // Keep in step with THEMES in web/index.html
 const Palette THEMES[THEME_COUNT] = {
@@ -34,6 +34,7 @@ enum Act : uint8_t {
   A_T_PRESET, A_T_ADD, A_T_MANUAL, A_T_HOUR, A_T_MIN, A_T_SEC, A_T_GO, A_T_CANCEL,
   A_AL_NEW, A_AL_EDIT, A_AL_TOGGLE, A_E_HOUR, A_E_MIN, A_E_DAY, A_E_SAVE, A_E_DELETE,
   A_STOP, A_SNOOZE, A_AGAIN, A_BRIGHT, A_WIFI, A_CALIB, A_MISSED, A_CAL, A_CAL_STEP, A_CAL_NOW, A_CAL_DAY, A_NOTE,
+  A_SW_GO, A_SW_LAP, A_SW_RESET, A_SW_PAGE,
 };
 
 static Col BG, CARD, LINE, TEXT, DIM, ACC, COOL, UP, DOWN, SUN, CLOUD;
@@ -91,6 +92,12 @@ static void fmtLeft(char* b, int n, uint32_t ms) {
   uint32_t s = (ms + 999) / 1000;
   if (s >= 3600) snprintf(b, n, "%u:%02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60), (unsigned)(s % 60));
   else snprintf(b, n, "%02u:%02u", (unsigned)(s / 60), (unsigned)(s % 60));
+}
+// Rounded down to tenths: a stopwatch shows what has passed
+static void fmtWatch(char* b, int n, uint32_t ms) {
+  const unsigned t = ms / 100, s = t / 10;
+  if (s >= 3600) snprintf(b, n, "%u:%02u:%02u.%u", s / 3600, s / 60 % 60, s % 60, t % 10);
+  else snprintf(b, n, "%02u:%02u.%u", s / 60, s % 60, t % 10);
 }
 static const char* tickerName(const Ticker& t) { return t.name[0] ? t.name : t.symbol; }
 
@@ -213,6 +220,30 @@ static void hourglass(Canvas& c, float x, float y, float s, Col col) {
   c.line(x - w, y + h, x + w, y + h, 1.8f, col);
 }
 
+static void stopwatchPic(Canvas& c, float x, float y, float s, Col col) {
+  const float r = 0.36f * s, w = 0.10f * s, cy = y + 0.08f * s;
+  c.ring(x, cy, r, w, col);
+  c.line(x - 0.11f * s, y - 0.44f * s, x + 0.11f * s, y - 0.44f * s, w, col);
+  c.line(x, y - 0.42f * s, x, cy - r, w, col);
+  c.line(x + 0.30f * s, y - 0.26f * s, x + 0.36f * s, y - 0.32f * s, w, col);
+  c.line(x, cy, x + 0.13f * s, cy - 0.15f * s, w, col);
+}
+
+static void globe(Canvas& c, float x, float y, float r, float w, Col col) {
+  c.ring(x, y, r, w, col);
+  c.line(x - r + w / 2, y, x + r - w / 2, y, w * 0.8f, col);
+  const float h = r - w / 2;
+  for (int side = -1; side <= 1; side += 2) {  // a circle of longitude
+    float px = x, py = y - h;
+    for (int i = 1; i <= 10; i++) {
+      const float a = i * (float)M_PI / 10, nx = x + side * 0.45f * r * sinf(a), ny = y - h * cosf(a);
+      c.line(px, py, nx, ny, w * 0.8f, col);
+      px = nx;
+      py = ny;
+    }
+  }
+}
+
 static void navIcon(Canvas& c, int i, float x, float y, Col col, Col behind) {
   switch (i) {
     case SC_HOME:
@@ -229,21 +260,23 @@ static void navIcon(Canvas& c, int i, float x, float y, Col col, Col behind) {
       c.line(x - 3, y - 1, x + 2, y + 3, 2.2f, col);
       c.line(x + 2, y + 3, x + 9, y - 6, 2.2f, col);
       break;
+    case SC_STOPWATCH: stopwatchPic(c, x, y, 22, col); break;
+    case SC_WORLD: globe(c, x, y, 9, 1.9f, col); break;
   }
 }
 
 static void navBar(Canvas& c, Frame& f) {
-  const uint8_t scr = f.cfg->screens();
+  const uint16_t scr = f.cfg->screens();
   const int n = __builtin_popcount(scr);
   if (n == 1 && gUi.mode == MD_SCREENS) return;  // only Home is left
-  for (int j = 0, k = 0; j < SC_COUNT; j++) {
+  for (int j = 0, k = 0; j < BAR_ICONS; j++) {
     const int i = f.cfg->icon(j);
     if (!(scr >> i & 1)) continue;
     int x0 = k * SCR_W / n, x1 = (k + 1) * SCR_W / n, cx = (x0 + x1) / 2;
     k++;
     bool on = i == gUi.screen && gUi.mode != MD_CAL;
-    int pw = x1 - x0 - 10 < 54 ? x1 - x0 - 10 : 54;
-    if (on) c.roundRect(n == SC_COUNT ? x0 + 5 : cx - pw / 2, 208, pw, 29, 10, CARD);
+    const int free = x1 - x0 - (n > 6 ? 4 : 10), pw = free < 54 ? free : 54;
+    if (on) c.roundRect(cx - pw / 2, 208, pw, 29, 10, CARD);
     if (i == SC_HOME && !on && f.cfg->timeAll && f.clockOk) {
       char b[12];
       fmtClock(b, sizeof(b), *f.cfg, f.tm.tm_hour, f.tm.tm_min, false);
@@ -385,6 +418,48 @@ static void marketCard(Canvas& c, Frame& f, int x, int Y, int W) {  // one ticke
   spark(c, q, x + 8, Y + 48, W - 16, 16, 1.6f, false);
 }
 
+// The time in a city, and how far off that is: "+5 h", "Tomorrow, +14 h"
+static bool cityTime(const Frame& f, const WorldClock& w, struct tm* t, char* sub, int n, bool longDay) {
+  int32_t off;
+  if (!w.name[0] || !tzOffset(w.tz, f.now, &off)) return false;
+  const time_t there = f.now + off;
+  gmtime_r(&there, t);
+  const long day = dayNumber(t->tm_year + 1900, t->tm_mon, t->tm_mday) - dayNumber(f.tm.tm_year + 1900, f.tm.tm_mon, f.tm.tm_mday);
+  const int diff = (off - localOffset(f.tm, f.now)) / 60, a = abs(diff);
+  char d[24], wd[6];
+  if (!diff) snprintf(d, sizeof(d), "Same time");
+  else if (a % 60) snprintf(d, sizeof(d), "%s%d:%02d h", diff < 0 ? "\xE2\x80\x93" : "+", a / 60, a % 60);
+  else snprintf(d, sizeof(d), "%s%d h", diff < 0 ? "\xE2\x80\x93" : "+", a / 60);
+  strftime(wd, sizeof(wd), "%a", t);
+  if (day) snprintf(sub, n, "%s, %s", !longDay ? wd : day > 0 ? "Tomorrow" : "Yesterday", d);
+  else snprintf(sub, n, "%s", d);
+  return true;
+}
+static bool dayAt(const struct tm& t) { return t.tm_hour >= 6 && t.tm_hour < 18; }
+
+// The cities take turns, halfway between the changes of the markets
+static void worldCard(Canvas& c, Frame& f, int x, int Y, int W) {
+  int used[MAX_CLOCKS], n = 0;
+  for (int i = 0; i < MAX_CLOCKS; i++)
+    if (f.cfg->clocks[i].name[0]) used[n++] = i;
+  if (!n || !f.clockOk) {
+    hint(c, x + W / 2, Y + 22, W - 8, n ? "Clock" : "No", n ? "not set" : "cities", DIM);
+    return;
+  }
+  const WorldClock& w = f.cfg->clocks[used[(f.ms + 3000) / 6000 % n]];
+  struct tm t;
+  char b[24], sub[40];
+  if (!cityTime(f, w, &t, sub, sizeof(sub), false)) return;
+  c.textFit(F13, w.name, x + 8, Y + 10, W - 34, DIM);
+  if (dayAt(t)) sunPic(c, x + W - 15, Y + 15, 17);
+  else crescent(c, x + W - 15, Y + 15, 5.5f, CLOUD, CARD);
+  fmtClock(b, sizeof(b), *f.cfg, t.tm_hour, t.tm_min, false);
+  c.text(F22, b, x + 8, Y + 28, TEXT);
+  if (!f.cfg->h24) c.text(F13, t.tm_hour < 12 ? "am" : "pm", x + 11 + textWidth(F22, b), Y + 35, DIM);
+  if (textWidth(F13, sub) > W - 14) *strrchr(sub, ' ') = 0;  // "Thu, +10:45 h" is a bit too long
+  c.textFit(F13, sub, x + 8, Y + 54, W - 14, DIM);
+}
+
 // ---- notes: price alerts, rain and dates ----
 
 void notesUpdate(Frame& f) {
@@ -485,6 +560,10 @@ static void home(Canvas& c, Frame& f) {
     pill = f.missed;
     pc = DOWN;
     act = A_MISSED;
+  } else if (f.watch->run) {
+    fmtLeft(p, sizeof(p), f.watch->time(f.ms) / 1000 * 1000);
+    pill = p;
+    arg = SC_STOPWATCH;
   } else if (f.snoozeAt || f.nextAlarm) {
     time_t t = f.snoozeAt ? f.snoozeAt : f.nextAlarm;
     if (t - f.now < 86400) {
@@ -497,6 +576,7 @@ static void home(Canvas& c, Frame& f) {
     int w = textWidth(F13, pill) + 38;
     c.roundRect(x - w, 5, w, 24, 12, CARD);
     if (arg == SC_TIMER || (act == A_MISSED && f.missed[0] == 'T')) hourglass(c, x - w + 15, 17, 14, pc);
+    else if (arg == SC_STOPWATCH) stopwatchPic(c, x - w + 15, 16, 16, pc);
     else bell(c, x - w + 15, 16, 15, pc);
     c.text(F13, pill, x - 11, 12, TEXT, RIGHT);
     zone(c, x - w - 4, 0, w + 6, 34, act, arg);
@@ -526,8 +606,10 @@ static void home(Canvas& c, Frame& f) {
   int side = sec ? textWidth(F44, "00") + 6 : half ? 28 : 0;
   int w = textWidth(F98, b), x0 = (SCR_W - w - side) / 2;
   // in the middle of its space, or a little up for the timer's bar
-  const uint8_t scr = s.screens();
-  uint8_t cards = scr & (1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_MARKETS);
+  const uint16_t scr = s.screens();
+  uint16_t cards = 0;
+  for (uint8_t i : s.cardOrder) cards |= 1 << i;
+  cards &= scr & CARD_KINDS;
   int tk[MAX_TICKERS];
   if (tickerList(s, tk) && !tickerList(s, tk, true)) cards &= ~(1 << SC_MARKETS);  // a list, but none of it for Home
   // or higher still to make room for a note
@@ -546,7 +628,7 @@ static void home(Canvas& c, Frame& f) {
     c.roundRect(10, Y0 + 78, l < 5 ? 5 : l, 5, 2, f.timer->state == TM_PAUSE ? DIM : ACC);
   }
 
-  // cards: three fill the width, two are wider, a single one is in the middle
+  // tiles: three fill the width, two are wider, a single one is in the middle
   const int Y = note && bar ? 132 : 128, H = 72, n = __builtin_popcount(cards), cw = n == 3 ? 96 : 148, pad = n == 3 ? 0 : 12, W = cw - 2 * pad;
   if (note) noteLine(c, f, Y0 + (bar ? 86 : 79) + (cards ? 0 : 7), cards ? Y - 28 : Y0 + 80);
   int cx = (SCR_W - n * cw - (n - 1) * 8) / 2 + pad;  // left edge of the card's contents
@@ -556,6 +638,7 @@ static void home(Canvas& c, Frame& f) {
     zone(c, cx - pad, Y, cw, H, A_NAV, i);
     if (i == SC_WEATHER) weatherCard(c, f, cx, Y, W);
     else if (i == SC_SKY) skyCard(c, f, cx, Y, W);
+    else if (i == SC_WORLD) worldCard(c, f, cx, Y, W);
     else marketCard(c, f, cx, Y, W);
     cx += cw + 8;
   }
@@ -828,6 +911,98 @@ static void timerScreen(Canvas& c, Frame& f) {
     button(c, 176, 72, 66, 56, "+1", A_T_ADD, 1);
     button(c, 246, 72, 66, 56, "+5", A_T_ADD, 5);
     button(c, 176, 136, 136, 56, "Cancel", A_T_CANCEL);
+  }
+}
+
+// ---- stopwatch ----
+
+static void stopwatch(Canvas& c, Frame& f) {
+  const Stopwatch& w = *f.watch;
+  const uint32_t ms = w.time(f.ms);
+  char b[24];
+  const bool list = w.laps > 0;
+  fmtWatch(b, sizeof(b), ms);
+  if (ms < 3600000) {  // like the clock on Home: large, with something small to its right
+    char* dot = strchr(b, '.');
+    char tenth[4];
+    strcpy(tenth, dot);
+    *dot = 0;
+    const int y = list ? 12 : 38, side = textWidth(F44, tenth), big = textWidth(F98, b), x = (SCR_W - big - side - 3) / 2;
+    c.text(F98, b, x, y, TEXT);
+    c.text(F44, tenth, x + big + 3, y + F98.cap - F44.cap, DIM);
+  } else c.text(F44, b, SCR_W / 2, list ? 32 : 58, TEXT, CENTER);
+
+  if (list) {  // three at a time, the latest first
+    const int pages = (w.laps + 2) / 3, page = gUi.laps % pages;
+    c.roundRect(8, 92, 304, 56, 9, CARD);
+    for (int r = 0; r < 3; r++) {
+      const int i = w.laps - 1 - page * 3 - r, y = 99 + r * 16;
+      if (i < 0) break;
+      snprintf(b, sizeof(b), "Lap %d", i + 1);
+      c.text(F13, b, 18, y, DIM);
+      fmtWatch(b, sizeof(b), w.lap[i] - (i ? w.lap[i - 1] : 0));
+      c.text(F13, b, 146, y, TEXT, RIGHT);
+      fmtWatch(b, sizeof(b), w.lap[i]);
+      c.text(F13, b, 230, y, DIM, RIGHT);
+    }
+    if (pages > 1) {
+      snprintf(b, sizeof(b), "%d / %d", page + 1, pages);
+      button(c, 244, 104, 60, 32, b, A_SW_PAGE, 0, false, false, F13);
+    }
+  }
+  if (w.run) button(c, 8, 154, 148, 46, w.laps < MAX_LAPS ? "Lap" : "List full", A_SW_LAP);
+  else if (ms) button(c, 8, 154, 148, 46, "Reset", A_SW_RESET);
+  if (w.run || ms) button(c, 164, 154, 148, 46, w.run ? "Stop" : "Resume", A_SW_GO, 0, true);
+  else button(c, 8, 154, 304, 46, "Start", A_SW_GO, 0, true);
+}
+
+// ---- world clock ----
+
+static void world(Canvas& c, Frame& f) {
+  const Settings& s = *f.cfg;
+  char b[56];
+  int n = 0;
+  for (const WorldClock& w : s.clocks) n += w.name[0] != 0;
+  if (!n || !f.clockOk) {
+    globe(c, 160, 62, 32, 3, LINE);
+    if (n) { hint(c, 160, 116, 300, "Waiting for the clock", nullptr, DIM); return; }
+    settingsUrl(f, b, sizeof(b));
+    c.text(F16, "No cities yet", 160, 114, DIM, CENTER);
+    c.text(F13, "Add them on the settings page:", 160, 140, DIM, CENTER);
+    c.textFit(F13, b, 160, 158, 300, ACC, CENTER);
+    return;
+  }
+  const bool big = n <= 4;  // two lines of text next to large digits
+  int H = (196 - (n - 1) * 4) / n;
+  if (H > 58) H = 58;
+  int y = 4 + (200 - n * H - (n - 1) * 4) / 2;
+  for (const WorldClock& w : s.clocks) {
+    struct tm t;
+    char sub[40];
+    if (!cityTime(f, w, &t, sub, sizeof(sub), big)) continue;
+    c.roundRect(8, y, 304, H, 9, CARD);
+    const int mid = y + H / 2;
+    if (dayAt(t)) sunPic(c, 29, mid, big ? 28 : 22);
+    else crescent(c, 28, mid, big ? 8 : 6.5f, CLOUD, CARD);
+    // the time
+    int right = 302;
+    if (!s.h24) {
+      c.text(F13, t.tm_hour < 12 ? "am" : "pm", right, mid + (big ? 33 : 17) / 2 - 9, DIM, RIGHT);
+      right -= 24;
+    }
+    fmtClock(b, sizeof(b), s, t.tm_hour, t.tm_min, false);
+    const Font& tf = big ? F44 : F22;
+    c.text(tf, b, right, mid - tf.cap / 2, TEXT, RIGHT);
+    const int room = right - textWidth(tf, b) - 8 - 50;
+    if (big) {
+      c.textFit(F16, w.name, 50, mid - 15, room, TEXT);
+      c.textFit(F13, sub, 50, mid + 5, room, DIM);
+    } else {
+      const int sw = textWidth(F13, sub), nw = room - sw - 8 > 60 ? room - sw - 8 : 60;
+      const int used = c.textFit(F16, w.name, 50, mid - 6, nw, TEXT);
+      c.textFit(F13, sub, 50 + room, mid - 5, room - used - 8, DIM, RIGHT);
+    }
+    y += H + 4;
   }
 }
 
@@ -1173,6 +1348,8 @@ void drawFrame(Canvas& c, Frame& f) {
         case SC_TIMER: timerScreen(c, f); break;
         case SC_ALARMS: alarms(c, f); break;
         case SC_MARKETS: markets(c, f); break;
+        case SC_STOPWATCH: stopwatch(c, f); break;
+        case SC_WORLD: world(c, f); break;
         default: home(c, f); break;
       }
   }
@@ -1190,15 +1367,16 @@ void drawMessage(Canvas& c, uint8_t theme, const char* title, const char* const*
 void uiGo(uint8_t screen) {
   gUi.mode = MD_SCREENS;
   gUi.manual = false;
-  gUi.screen = screen < SC_COUNT ? screen : 0;
+  gUi.laps = 0;
+  gUi.screen = screen < SC_COUNT && screen != MOD_CALENDAR ? screen : 0;
 }
 
-void uiNext(const Settings& s, uint8_t mask) {
+void uiNext(const Settings& s, uint16_t mask) {
   if (gUi.mode != MD_SCREENS) { gUi.mode = MD_SCREENS; return; }
   int at = 0;
-  while (at < SC_COUNT - 1 && s.icon(at) != gUi.screen) at++;
-  for (int i = 1; i <= SC_COUNT; i++) {
-    int n = s.icon((at + i) % SC_COUNT);
+  while (at < BAR_ICONS - 1 && s.icon(at) != gUi.screen) at++;
+  for (int i = 1; i <= BAR_ICONS; i++) {
+    int n = s.icon((at + i) % BAR_ICONS);
     if (mask & (1 << n)) { uiGo(n); return; }
   }
 }
@@ -1262,6 +1440,10 @@ static void act(Frame& f, const Zone& z, int x, int y) {
       else t.start(f.ms);
       break;
     case A_T_CANCEL: t.cancel(); break;
+    case A_SW_GO: f.watch->toggle(f.ms); break;
+    case A_SW_LAP: f.watch->addLap(f.ms); gUi.laps = 0; break;
+    case A_SW_RESET: f.watch->reset(); gUi.laps = 0; break;
+    case A_SW_PAGE: gUi.laps = (gUi.laps + 1) % ((f.watch->laps + 2) / 3); break;
     case A_AL_NEW:
       for (int i = 0; i < MAX_ALARMS; i++)
         if (!s.alarms[i].used) {

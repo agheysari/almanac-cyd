@@ -11,6 +11,7 @@
 static const float PI_F = 3.14159265f;
 static Frame f;
 static Timer sTimer;
+static Stopwatch sStop;
 static AlarmWatch sWatch;
 static uint32_t sLastTouch = 0, sLastRotate = 0, sRingStart = 0, sSaveAt = 0;
 static bool sDirty = true, sMask = false;
@@ -29,6 +30,7 @@ static void refreshFrame() {
   if (gUi.mode == MD_QUOTE && !gCfg.tickers[gUi.sel].symbol[0]) gUi.mode = MD_SCREENS;  // taken off the list
   f.cfg = &gCfg;
   f.timer = &sTimer;
+  f.watch = &sStop;
   f.missed = sMissed;
   f.hits = sHits;
   f.ms = millis();
@@ -111,6 +113,7 @@ static void checkModules() {
     if (f.ring == RK_TIMER) stopRing();
     if (sMissed[0] == 'T') sMissed[0] = 0;
   }
+  if (!gCfg.has(SC_STOPWATCH)) sStop.reset();
   if (!gCfg.has(SC_ALARMS)) {
     f.snoozeAt = 0;
     sWatch.reset();  // on again: from the next alarm, nothing is made up for
@@ -261,6 +264,8 @@ static void lights() {
 
 // ---- idle ----
 
+static bool watchShown() { return gUi.screen == SC_STOPWATCH && gUi.mode == MD_SCREENS && sStop.run; }
+
 static void idle() {
   uint32_t now = millis(), still = now - sLastTouch;
   if (f.ring) return;
@@ -269,19 +274,19 @@ static void idle() {
     if (!night) { gUi.mode = MD_SCREENS; uiGo(SC_HOME); sDirty = true; }
     return;
   }
-  // a timer that is running stays in view
-  if (night && still > 20000 && gUi.mode != MD_EDIT && sTimer.state != TM_RUN) {
+  // a timer that is running stays in view, and a stopwatch on its own screen
+  if (night && still > 20000 && gUi.mode != MD_EDIT && sTimer.state != TM_RUN && !watchShown()) {
     gUi.mode = MD_NIGHT;
     sDirty = true;
     return;
   }
-  if (gCfg.idleMode == IDLE_STAY || still < gCfg.idleSec * 1000UL || (gUi.screen == SC_TIMER && sTimer.state != TM_IDLE)) return;
+  if (gCfg.idleMode == IDLE_STAY || still < gCfg.idleSec * 1000UL || (gUi.screen == SC_TIMER && sTimer.state != TM_IDLE) || watchShown()) return;
   if (gUi.mode != MD_SCREENS) { gUi.mode = MD_SCREENS; sDirty = true; }
   if (gCfg.idleMode == IDLE_HOME) {
     if (gUi.screen != SC_HOME) uiShow(SC_HOME);
   } else if (now - sLastRotate > max<uint32_t>(gCfg.idleSec, 5) * 1000UL) {
     sLastRotate = now;
-    uint8_t turn = gCfg.rotateMask & gCfg.screens();
+    uint16_t turn = gCfg.rotateMask & gCfg.screens();
     uiNext(gCfg, turn ? turn : 1 << SC_HOME);
     gUi.page = gUi.screen == SC_MARKETS ? gUi.page + 1 : gUi.page;
     sDirty = true;
@@ -370,6 +375,7 @@ const char* uiScreenName() {
 }
 time_t uiNextAlarm() { return f.snoozeAt ? f.snoozeAt : f.nextAlarm; }
 int uiTimerLeft() { return sTimer.state == TM_IDLE ? -1 : (int)(sTimer.left(millis()) / 1000); }
+int uiStopwatch() { return sStop.run ? (int)(sStop.time(millis()) / 1000) : -1; }
 const char* uiNote(int i) { return i < f.nNotes ? f.notes[i].text : nullptr; }
 bool uiRinging() { return f.ring != RK_NONE; }
 
@@ -388,7 +394,7 @@ void uiSaveNow() {
 
 void uiLoop() {
   static time_t lastSec = 0;
-  static uint32_t lastFrame = 0;
+  static uint32_t lastFrame = 0, lastTenth = 0;
   checkModules();
   checkAlarms();
   checkHour();
@@ -399,7 +405,10 @@ void uiLoop() {
   // once a second, on the second; the bell and the timer ring move faster
   if (f.ring == RK_TIMER) now = (millis() - sTimer.endMs) / 1000;  // drawing once per counted second keeps the pulse smooth
   bool lively = f.ring == RK_ALARM || (gUi.screen == SC_TIMER && gUi.mode == MD_SCREENS && sTimer.state == TM_RUN);
-  if (sDirty || now != lastSec || (lively && millis() - lastFrame >= 125)) {
+  uint32_t tenth = sStop.time(millis()) / 100;
+  if (sStop.run && tenth >= SW_MAX_MS / 100) sStop.toggle(millis());  // days later: nobody is waiting for it
+  if (sDirty || now != lastSec || (lively && millis() - lastFrame >= 125) || (watchShown() && tenth != lastTenth)) {
+    lastTenth = tenth;
     sDirty = false;
     lastSec = now;
     lastFrame = millis();

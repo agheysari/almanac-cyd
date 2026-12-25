@@ -58,11 +58,11 @@ for (const n of ['sqrtf', '__ieee754_sqrtf']) cpu.hook(n, a => { i[0] = a[0]; f[
 
 const give = file => { const b = fs.readFileSync(path.join(here, 'fixtures', file)), p = cpu.call('sim_alloc', b.length + 1); cpu.u8.set(b, p); cpu.u8[p + b.length] = 0; return p; };
 cpu.call('sim_init');
-const wx = give('weather.json'), q = give('quotes.json'), W = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'weather.json')));
+const cities = give('zones.json'), wx = give('weather.json'), q = give('quotes.json'), W = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'weather.json')));
 const place = JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'place.json')));
 let fails = 0;
 for (const [name, ...args] of [['sim_feeds', wx, q], ['sim_tests'], ['sim_sun', wx, Math.round(place.lat * 100), Math.round(place.lon * 100)],
-  ['sim_screens', W.current.time], ['sim_calendar', W.current.time], ['sim_timer', W.current.time], ['sim_modules', W.current.time], ['sim_home_tickers', W.current.time], ['sim_order', W.current.time], ['sim_notes', W.current.time], ['sim_variants', W.current.time], ['sim_device'], ['sim_off'], ['sim_hour'], ['sim_prices'], ['sim_light']]) {
+  ['sim_screens', W.current.time], ['sim_calendar', W.current.time], ['sim_zones'], ['sim_cities', cities], ['sim_world', W.current.time], ['sim_timer', W.current.time], ['sim_modules', W.current.time], ['sim_home_tickers', W.current.time], ['sim_tiles', W.current.time], ['sim_order', W.current.time], ['sim_notes', W.current.time], ['sim_themes', W.current.time], ['sim_variants', W.current.time], ['sim_device'], ['sim_off'], ['sim_hour'], ['sim_prices'], ['sim_light']]) {
   const t0 = Date.now(), c0 = cpu.count;
   cpu.call(name, ...args);
   fails = cpu.call('sim_fails');

@@ -36,3 +36,4 @@ void storeFactory();  // everything back to its default, except what belongs to 
 // Things asked for by the web page or a tap, done by the main loop
 enum Pending : uint8_t { DO_NOTHING = 0, DO_REBOOT, DO_WIFI_FORGET, DO_WIFI_SETUP, DO_CALIBRATE };
 extern volatile uint8_t gPending;
+extern volatile uint32_t gClockSetMs;  // millis() when a time server last set the clock, 0 = never

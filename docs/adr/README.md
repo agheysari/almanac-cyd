@@ -22,3 +22,4 @@ Decisions use the [MADR](https://adr.github.io/madr/) template, version 4, with 
 | [0009](0009-one-line-on-home-tells-what-is-coming.md) | One line on Home tells what is coming | accepted |
 | [0010](0010-brightness-from-the-boards-light-sensor.md) | Brightness from the board's light sensor | accepted |
 | [0011](0011-releases-and-the-installer-come-from-one-workflow.md) | Releases and the installer page come from one workflow | accepted |
+| [0012](0012-the-world-clock-works-out-time-zones-itself.md) | The world clock works out time zones itself, and new modules say they are new | accepted |

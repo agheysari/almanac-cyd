@@ -49,12 +49,14 @@ iframe{width:100%;height:170px;border:0;border-radius:8px;margin-top:10px;backgr
 .grip{flex:0 0 28px;margin-left:-12px;margin-right:-4px;padding:0;align-self:stretch;background:none;color:var(--dim);font-size:15px;line-height:1;cursor:grab;touch-action:none}.grip:hover{color:var(--txt)}
 .ord{display:flex;gap:5px;margin-top:6px}
 .ord>*{flex:1 1 0;min-width:0;padding:7px 2px;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--in);color:var(--txt);border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.15;text-align:center;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#ordI{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .ord>.fixed{opacity:.55;cursor:default}
 .ord svg{width:22px;height:22px;fill:none;stroke:var(--acc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
-.drag{cursor:grabbing!important}.ord .drag{border-color:var(--acc);background:var(--btn)}.tk.drag{background:var(--btn);border-radius:8px}
+.drag{cursor:grabbing!important}.ord .drag{border-color:var(--acc);background:var(--btn)}.tk.drag,.wc.drag{background:var(--btn);border-radius:8px}
 .al,.dt{display:grid;gap:6px;align-items:center;margin:6px 0}
 .al{grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr))}.al>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dt{grid-template-columns:minmax(0,1fr) 140px 136px 32px}
+.wc{display:flex;gap:6px;align-items:center;margin:6px 0}.wc>input,.wc>select{flex:1;min-width:0;padding:8px 6px!important}
 .al.head,.dt.head{margin-bottom:0;font-size:12.5px;color:var(--dim)}
 .al input,.dt input,.dt select{padding:8px 6px!important}
 .up{color:var(--ok)!important}.dn{color:var(--bad)!important}
@@ -72,7 +74,7 @@ progress{width:100%;height:10px;margin-top:8px}
 #results button{display:block;width:100%;text-align:left;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:8px 4px}
 #results button:hover{background:var(--in)}
 output{color:var(--txt);font-weight:600}
-@media(max-width:480px){.dt.head{display:none}.dt{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;border-bottom:1px solid var(--line);padding-bottom:8px}.dt>:nth-child(1){grid-column:1/3}.dt>:nth-child(4){grid-area:1/3}.tk{gap:4px}.tk .hm,.tk.head>.hm{flex-basis:34px}.ord>*{font-size:11px}.tk>input[type=text]{padding:8px 6px}.tk .px{flex-basis:54px}.tk .x{padding:6px 7px}.tk.head>.end{flex-basis:83px}.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
+@media(max-width:480px){.dt.head{display:none}.dt{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;border-bottom:1px solid var(--line);padding-bottom:8px}.dt>:nth-child(1){grid-column:1/3}.dt>:nth-child(4){grid-area:1/3}#tiles{display:grid;gap:6px;margin-top:6px}#tiles>div{display:flex;align-items:center}#tiles label{flex:0 0 64px;margin:0}.tk{gap:4px}.tk .hm,.tk.head>.hm{flex-basis:34px}.ord>*{font-size:11px}.tk>input[type=text]{padding:8px 6px}.tk .px{flex-basis:54px}.tk .x{padding:6px 7px}.tk.head>.end{flex-basis:83px}.item .row{flex-wrap:wrap}.item .row>:nth-child(1){flex:1 1 118px!important}.item .row>:nth-child(2){order:9;flex:1 1 100%}}
 [hidden]{display:none!important}
 .up2{align-items:center;flex-wrap:wrap}.up2 input{flex:1 1 180px}
 </style>
@@ -96,14 +98,14 @@ output{color:var(--txt);font-weight:600}
 <section>
   <h2>Modules</h2>
   <div id="mods" class="mods"></div>
-  <p class="hint">What you switch off disappears from the screen and stops working: alarms don't ring, a running timer ends, and no weather or prices are downloaded. Its settings are kept.</p>
+  <p class="hint">What you switch off disappears from the screen and stops working: alarms don't ring, a running timer or stopwatch ends, and no weather or prices are downloaded. Its settings are kept.</p>
 </section>
 
 <section id="ordS">
   <h2>Order on the screen</h2>
-  <div><h3 style="margin-top:0">Tiles on Home</h3><div id="ordC" class="ord"></div></div>
-  <div><h3>Icons at the bottom</h3><div id="ordI" class="ord"></div></div>
-  <p class="hint">Drag them into place, or select one and use the arrow keys. The board's BOOT button and the automatic change of screens follow the icons.</p>
+  <div><h3 style="margin-top:0">Tiles on Home</h3><div class="row" id="tiles"></div><p class="hint">If you pick what is already on another tile, the two swap. Markets and World clock go through their lists, one at a time.</p></div>
+  <div><h3>Icons at the bottom</h3><div id="ordI" class="ord"></div>
+  <p class="hint">Drag them into place, or select one and use the arrow keys. The board's BOOT button and the automatic change of screens follow the icons.</p></div>
 </section>
 
 <section>
@@ -158,6 +160,13 @@ output{color:var(--txt);font-weight:600}
   <p class="hint">For example "Rain at 15:00, 70%". Also for snow and storms, up to 12 hours ahead.</p></div>
   <div data-mod="3"><h3>Timer buttons (minutes)</h3>
   <div class="row" id="presets"></div></div>
+</section>
+
+<section data-mod="8">
+  <h2>World clock</h2>
+  <div id="clocks"></div>
+  <button id="addWc" onclick="addClock()">Add city</button>
+  <p class="hint">Up to six. Pick the city, or one in the same time zone, and change the name if you like. Drag the dots to change the order. Clock changes are automatic, but the rules come from this browser: pick a city again if its country changes them.</p>
 </section>
 
 <section data-mod="6">
@@ -272,9 +281,9 @@ let ZONES=[];
 try{ZONES=Intl.supportedValuesOf('timeZone')}catch(e){}
 if(!ZONES.includes('UTC'))ZONES.unshift('UTC');
 
-const MAX_ALARMS=5,MAX_TICKERS=8,MAX_DATES=16;  // as in src/model.h
-const SCREENS=['Home','Weather','Sun and moon','Timer','Alarms','Markets'];
-const MODS=[[1,'Weather'],[2,'Sun and moon'],[3,'Timer'],[4,'Alarms'],[6,'Calendar'],[5,'Markets']];  // bits as in src/model.h
+const MAX_ALARMS=5,MAX_TICKERS=8,MAX_DATES=16,MAX_CLOCKS=6;  // as in src/model.h
+const SCREENS=['Home','Weather','Sun and moon','Timer','Alarms','Markets',null,'Stopwatch','World clock'];  // null: the calendar has no icon
+const MODS=[[1,'Weather'],[2,'Sun and moon'],[8,'World clock'],[3,'Timer'],[7,'Stopwatch'],[4,'Alarms'],[6,'Calendar'],[5,'Markets']];  // bits as in src/model.h
 const BOOLS=['autoBright','seconds','timeAll','led','nightDim','nightClock','flip','invert'],SELB=['h24','tempF'];
 const NUMS=['snoozeMin','ringMin','volume','hourBeep','lat','lon','windUnit','quoteMin','rainPct','dateDays','darkBrightness','brightness','colorStrength','warmth','idleMode','idleSec','nightFrom','nightTo','nightBrightness'];
 const STRS=['locName','hostname','tz'];
@@ -288,7 +297,7 @@ const THEMES=[
  {n:'Forest',bg:'#07120A',card:'#142519',text:'#F1F7EA',dim:'#93AE96',acc:'#D9C35A'},
  {n:'Paper',bg:'#EFEADD',card:'#FFFDF6',text:'#22252D',dim:'#676B78',acc:'#B84A08'}];
 
-let cfg=null,alarms=[],tickers=[],dates=[],cardOrder=[],iconOrder=[],theme=0,quotes={};
+let cfg=null,alarms=[],tickers=[],dates=[],clocks=[],cardOrder=[],iconOrder=[],theme=0,quotes={};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function toast(m,ms=2800){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),ms)}
 async function api(p,o){const r=await fetch(p,o);if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
@@ -351,20 +360,36 @@ function drawPrices(){document.querySelectorAll('.px').forEach(e=>{const q=quote
   e.className='px'+(q&&q.price!=null?(q.pct>=0?' up':' dn'):'');
   e.textContent=q&&q.price!=null?(q.pct>=0?'+':'')+q.pct.toFixed(2)+'%':q?'no price':''})}
 
+// n: name, z: IANA zone, t: its rule for the device
+const city=z=>z.split('/').pop().replace(/_/g,' ').slice(0,16);
+const zones=v=>ZONES.map(z=>`<option value="${z}" ${z===v?'selected':''}>${z.replace(/_/g,' ')}</option>`).join('');
+function drawClocks(){
+  $('clocks').innerHTML=clocks.map((t,i)=>`<div class="wc" data-n="${i}"><button class="grip" title="Drag to move" aria-label="Move ${esc(t.n)||'this city'}: arrow up or down">&#8942;&#8942;</button>
+    <input type="text" value="${esc(t.n)}" maxlength="16" required placeholder="Name" data-i="${i}" data-k="n" aria-label="Name of the city">
+    <select required data-i="${i}" data-k="z" aria-label="City or time zone">${ZONES.includes(t.z)?'':`<option value="${esc(t.z)}" selected>${esc(t.z||t.t||'Pick a city')}</option>`}${zones(t.z)}</select>
+    <button class="x" onclick="clocks.splice(${i},1);drawClocks();dirty()" aria-label="Remove">&times;</button></div>`).join('')||'<p class="hint">No cities yet.</p>';
+  $('addWc').disabled=clocks.length>=MAX_CLOCKS;
+}
+$('clocks').addEventListener('input',e=>{const d=e.target.dataset,t=clocks[d.i];if(!t)return;
+  if(d.k==='n'){t.n=e.target.value.trim();return}
+  const old=t.z?city(t.z):'';t.z=e.target.value;t.t=t.z?posixTz(t.z):'';
+  if(!t.n||t.n===old)t.n=e.target.parentNode.querySelector('[data-k=n]').value=city(t.z)});
+function addClock(){clocks.push({n:'',z:'',t:''});drawClocks();dirty();$('clocks').querySelectorAll('select')[clocks.length-1].focus()}
+
 // ---- order: drag, or arrow keys ----
 // The others step aside while the dragged one stays put in the page: moving
 // that one would end the touch. done() gets the data-n values in their new order.
-function sortable(box,grip,across,done){
+function sortable(box,grip,done){
   let it=null,moved=false;
-  const c=e=>{const r=e.getBoundingClientRect();return across?r.left+r.width/2:r.top+r.height/2};
+  const far=(n,e)=>{const r=n.getBoundingClientRect();return Math.hypot(r.left+r.width/2-e.clientX,r.top+r.height/2-e.clientY)};
   const near=d=>{let e=it;do e=d<0?e.previousElementSibling:e.nextElementSibling;while(e&&e.hidden);return e&&e.dataset.n!==undefined?e:null};
   const step=d=>{const e=near(d);if(!e)return false;d<0?it.after(e):it.before(e);return moved=true};
   const end=()=>{const l=it;it=null;l.classList.remove('drag');if(moved)done([...box.children].filter(e=>e.dataset.n!==undefined).map(e=>+e.dataset.n))};
   const pick=e=>{const g=e.target.closest(grip);return g&&box.contains(g)&&g.closest('[data-n]')};
   box.addEventListener('pointerdown',e=>{if(it||e.button||!(it=pick(e)))return;moved=false;it.classList.add('drag');
-    const id=e.pointerId,mv=e=>{if(e.pointerId!==id)return;const p=across?e.clientX:e.clientY,mid=n=>(c(it)+c(n))/2;let n;  // over the border between the two
-      while((n=near(-1))&&p<mid(n))step(-1);
-      while((n=near(1))&&p>mid(n))step(1)};
+    const id=e.pointerId,mv=e=>{if(e.pointerId!==id)return;  // to the place nearest to the finger
+      const l=[...box.children].filter(n=>n.dataset.n!==undefined&&!n.hidden),to=l.reduce((a,b)=>far(b,e)<far(a,e)?b:a);
+      for(let k=l.indexOf(to)-l.indexOf(it);k;k-=Math.sign(k))step(k)};
     const up=e=>{if(e.pointerId!==id)return;for(const t of['pointerup','pointercancel'])removeEventListener(t,up);removeEventListener('pointermove',mv);end()};
     addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
   box.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(!d||it||!(it=pick(e)))return;
@@ -372,12 +397,20 @@ function sortable(box,grip,across,done){
     const t=box.children[to];(t.matches(grip)?t:t.querySelector(grip)).focus()});
 }
 const ICONS=['<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>','<path d="M7 18h10a4 4 0 0 0 .4-8A6 6 0 0 0 6 10.5A3.8 3.8 0 0 0 7 18z"/>','<path d="M19 14.5A8 8 0 1 1 10 4.5a6.5 6.5 0 0 0 9 10z"/>',
-  '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 6 8 12v5M16 3.5c0 5-8 6-8 12v5"/>','<path d="M5 17h14c-1.8-2-1.8-4-1.8-6.5a5.2 5.2 0 0 0-10.4 0C6.8 13 6.8 15 5 17zM10.5 20.5h3"/>','<path d="M3 17l6-6 4 4 8-9"/>'];
+  '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 6 8 12v5M16 3.5c0 5-8 6-8 12v5"/>','<path d="M5 17h14c-1.8-2-1.8-4-1.8-6.5a5.2 5.2 0 0 0-10.4 0C6.8 13 6.8 15 5 17zM10.5 20.5h3"/>','<path d="M3 17l6-6 4 4 8-9"/>',
+  '','<circle cx="12" cy="13.5" r="7.5"/><path d="M9.5 2.5h5M12 2.5V6M12 13.5l3-3M18 6l1.5 1.5"/>','<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-5 5-5 12 0 17M12 3.5c5 5 5 12 0 17"/>'];
 const chip=(i,fix)=>`<${fix?'span class="fixed"':`button data-n="${i}" data-mod="${i}" aria-label="Move ${SCREENS[i]}: arrow left or right"`}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[i]}</svg>${SCREENS[i]}</${fix?'span':'button'}>`;
-function drawOrder(){$('ordC').innerHTML=cardOrder.map(i=>chip(i)).join('');$('ordI').innerHTML=chip(0,true)+iconOrder.map(i=>chip(i)).join('');modUI()}
-sortable($('ordC'),'button',true,o=>{cardOrder=o;drawOrder();dirty()});
-sortable($('ordI'),'button',true,o=>{iconOrder=o;drawOrder();dirty()});
-sortable($('tickers'),'.grip',false,o=>{tickers=o.map(i=>tickers[i]);drawTickers();dirty()});
+const TILES=[1,2,5,8,0];  // what a tile can show; 0 is nothing
+function drawTiles(){const m=mods(),had=document.activeElement.id;$('tiles').innerHTML=cardOrder.map((v,i)=>`<div><label for="tile${i}">${['Left','Middle','Right'][i]}</label><select id="tile${i}" data-i="${i}">${TILES.map(t=>
+  `<option value="${t}" ${t===v?'selected':''} ${t&&!(m>>t&1)?'disabled':''}>${t?SCREENS[t]+(m>>t&1?'':' (off)'):'Nothing'}</option>`).join('')}</select></div>`).join('');
+  if(/^tile\d/.test(had))$(had).focus();
+  $('tiles').parentNode.hidden=!TILES.some(t=>t&&m>>t&1)}
+$('tiles').addEventListener('input',e=>{const i=+e.target.dataset.i,v=+e.target.value,j=cardOrder.indexOf(v);
+  if(v&&j>=0)cardOrder[j]=cardOrder[i];cardOrder[i]=v});  // drawn again by the listener below
+function drawOrder(){$('ordI').innerHTML=chip(0,true)+iconOrder.map(i=>chip(i)).join('');modUI()}
+sortable($('ordI'),'button',o=>{iconOrder=o;drawOrder();dirty()});
+sortable($('tickers'),'.grip',o=>{tickers=o.map(i=>tickers[i]);drawTickers();dirty()});
+sortable($('clocks'),'.grip',o=>{clocks=o.map(i=>clocks[i]);drawClocks();dirty()});
 
 // ---- form ----
 function buildThemes(){$('themes').innerHTML=THEMES.map((t,i)=>`<button class="th" data-i="${i}" onclick="pickTheme(${i})"><span class="pv" style="background:${t.bg};color:${t.text}">10:08
@@ -390,7 +423,7 @@ async function live(o){try{await post(o);Object.assign(cfg,o);dirty();shotSoon(3
 const mods=()=>[...document.querySelectorAll('.md')].reduce((m,e)=>e.checked?m|1<<e.value:m,0);
 function modUI(){const m=mods();document.querySelectorAll('[data-mod]').forEach(e=>e.hidden=!(m>>e.dataset.mod&1));
   // nothing to put in order
-  const some=['ordC','ordI'].map(k=>{const s=!!$(k).querySelector('button:not([hidden])');$(k).parentNode.hidden=!s;return s});$('ordS').hidden=!some.includes(true)}
+  drawTiles();$('ordI').parentNode.hidden=!$('ordI').querySelector('button:not([hidden])');$('ordS').hidden=$('tiles').parentNode.hidden&&$('ordI').parentNode.hidden}
 function darkUI(){$('dark').hidden=!$('autoBright').checked}
 function idleUI(){$('rot').hidden=$('idleMode').value!=='2';$('idleS').style.visibility=$('idleMode').value==='0'?'hidden':''}
 const outs=()=>['volume','darkBrightness','brightness','colorStrength','warmth'].forEach(k=>$(k+'V').value=/rightness/.test(k)?Math.round($(k).value/2.55)+'%':$(k).value);
@@ -403,11 +436,11 @@ function fill(c){
   NUMS.concat(STRS).forEach(k=>$(k).value=c[k]);
   if(!c.locSet)$('lat').value=$('lon').value='';else{$('lat').value=+c.lat.toFixed(4);$('lon').value=+c.lon.toFixed(4)}
   $('noLoc').hidden=c.locSet;
-  alarms=copy(c.alarms);tickers=copy(c.tickers);dates=copy(c.dates);cardOrder=copy(c.cardOrder);iconOrder=copy(c.iconOrder);theme=c.theme;
-  drawAlarms();drawTickers();drawDates();themeUI();
+  alarms=copy(c.alarms);tickers=copy(c.tickers);dates=copy(c.dates);clocks=copy(c.clocks);cardOrder=copy(c.cardOrder);iconOrder=copy(c.iconOrder);theme=c.theme;
+  drawAlarms();drawTickers();drawDates();drawClocks();themeUI();
   $('presets').innerHTML=c.presets.map((p,i)=>`<input type="number" class="pr" min="1" max="1439" value="${p}" aria-label="Timer button ${i+1}">`).join('');
   $('mods').innerHTML=MODS.map(([b,n])=>`<label class="chk"><input type="checkbox" class="md" value="${b}" ${c.modules>>b&1?'checked':''}>${n}</label>`).join('');
-  $('rotM').innerHTML=SCREENS.map((s,i)=>`<label class="chk" ${i?`data-mod="${i}"`:''}><input type="checkbox" class="rm" value="${i}" ${c.rotateMask>>i&1?'checked':''}>${s}</label>`).join('');
+  $('rotM').innerHTML=SCREENS.map((s,i)=>!s?'':`<label class="chk" ${i?`data-mod="${i}"`:''}><input type="checkbox" class="rm" value="${i}" ${c.rotateMask>>i&1?'checked':''}>${s}</label>`).join('');
   $('webPass').value='';$('webPass').placeholder=c.webPassSet?'(set; leave empty to keep it)':'none';
   $('passHint').innerHTML=c.webPassSet?'<a href="#" onclick="clearPass();return false">Remove the password</a>':'Optional. Without one, anyone on your network can open this page.';
   $('hn').textContent=c.hostname;
@@ -429,9 +462,10 @@ function changes(){
   put('tzName',$('tzSel').value);
   put('presets',[...document.querySelectorAll('.pr')].map((e,i)=>+e.value||cfg.presets[i]));
   put('rotateMask',[...document.querySelectorAll('.rm')].reduce((m,e)=>e.checked?m|1<<e.value:m,0)||1);
-  put('modules',mods());put('cardOrder',cardOrder);put('iconOrder',iconOrder);
+  put('modules',mods());if('modules' in o)o.modulesKnown=MODS.reduce((m,[b])=>m|1<<b,0);
+  put('cardOrder',cardOrder);put('iconOrder',iconOrder);
   put('alarms',alarms);put('tickers',tickers.filter(t=>t.s).map(t=>{const o={s:t.s,n:t.n,home:t.home};AL.forEach(([k])=>{if(t[k])o[k]=t[k]});return o}));
-  put('dates',dates.filter(t=>t.n&&t.d));
+  put('dates',dates.filter(t=>t.n&&t.d));put('clocks',clocks.filter(t=>t.n&&t.t));
   if($('webPass').value)o.webPass=$('webPass').value;
   return o;
 }
@@ -452,7 +486,7 @@ async function save(){
 async function testSound(a){const v=+$('volume').value;if(v!==cfg.volume)await live({volume:v});act(a,'Playing')}
 async function clearPass(){if(!confirm('Remove the password?'))return;try{await post({webPassClear:true});fill(await api('/api/config'));toast('Password removed')}catch(e){toast('Failed: '+e.message)}}
 async function factory(){
-  if(!confirm('Set everything back to the defaults?\n\nLost: alarms, dates, location, watchlist, units, look, address and page password.\nKept: Wi-Fi and touch calibration.\n\nThis cannot be undone.'))return;
+  if(!confirm('Set everything back to the defaults?\n\nLost: alarms, dates, cities, location, watchlist, units, look, address and page password.\nKept: Wi-Fi and touch calibration.\n\nThis cannot be undone.'))return;
   await act('factory','Settings reset. The device is restarting',6000);setTimeout(()=>location.reload(),12000)}
 async function act(a,msg,ms){try{await api('/api/action?do='+a,{method:'POST'});if(msg)toast(msg,ms);shotSoon(250)}catch(e){toast('Failed: '+e.message)}}
 
@@ -534,7 +568,7 @@ async function poll(){
     if(told!==(told=String(s.notes||'')))reload();  // a price alert that went off is taken out of the list
     quotes={};s.quotes.forEach(q=>quotes[q.s]=q);drawPrices();
     $('upd').hidden=!UPD[s.update];$('upd').textContent=UPD[s.update]||'';$('upd').style.color=s.update==='failed'?'var(--bad)':'var(--acc)';
-    $('sys').textContent=`Version ${s.fw} · ${s.ip} · ${s.ssid} (${s.rssi} dBm) · ${s.panel} screen · running for ${Math.floor(s.uptime/3600)} h ${Math.floor(s.uptime/60)%60} min · memory ${Math.round(s.heap/1024)} KB free (lowest ${Math.round(s.minHeap/1024)} KB)`;
+    $('sys').textContent=`Version ${s.fw} · ${s.ip} · ${s.ssid} (${s.rssi} dBm) · ${s.panel} screen · running for ${Math.floor(s.uptime/3600)} h ${Math.floor(s.uptime/60)%60} min · memory ${Math.round(s.heap/1024)} KB free (lowest ${Math.round(s.minHeap/1024)} KB)`+(s.clockSet==null?'':` · clock set from the internet ${age(s.clockSet)}`);
   }catch(e){$('dot').className='dot bad';$('st').textContent='no answer from the device'}
 }
 buildThemes();

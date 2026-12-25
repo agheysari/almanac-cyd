@@ -4,19 +4,26 @@
 #include <time.h>
 
 #define FW_NAME    "Almanac"
-#define FW_VERSION "1.8.0"
+#define FW_VERSION "1.9.0"
 
 #define MAX_ALARMS  5
 #define MAX_TICKERS 8
 #define MAX_DATES   16
+#define MAX_CLOCKS  6    // cities of the world clock
+#define MAX_LAPS    99
 #define SPARK_MAX   48   // points kept per price chart
 #define CLOCK_VALID 1700000000  // the clock has been set if time() is past this
 
-enum ScreenId : uint8_t { SC_HOME = 0, SC_WEATHER, SC_SKY, SC_TIMER, SC_ALARMS, SC_MARKETS, SC_COUNT };
-// Parts that can be switched off: a screen's own bit, and one more for the calendar. Home is always there.
-#define MOD_CALENDAR SC_COUNT
-#define HOME_CARDS   3    // weather, sun or moon, markets
-#define MOD_ALL      (((1 << (SC_COUNT + 1)) - 1) & ~(1 << SC_HOME))
+// These numbers are in the saved settings: new ones go at the end. Each is a
+// bit of a module that can be switched off, except Home. The calendar has no
+// icon in the bar: it opens from Home.
+enum ScreenId : uint8_t { SC_HOME = 0, SC_WEATHER, SC_SKY, SC_TIMER, SC_ALARMS, SC_MARKETS, MOD_CALENDAR, SC_STOPWATCH, SC_WORLD, SC_COUNT };
+#define HOME_CARDS   3    // tiles on Home
+#define CARD_KINDS   (1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_MARKETS | 1 << SC_WORLD)  // what a tile can show
+#define BAR_ICONS    (SC_COUNT - 1)
+#define MOD_ALL      (((1 << SC_COUNT) - 1) & ~(1 << SC_HOME))
+#define MOD_OLD      126  // the ones up to version 1.8, whose settings don't say which they know
+#define SCREENS_ALL  (((1 << SC_COUNT) - 1) & ~(1 << MOD_CALENDAR))
 enum WindUnit : uint8_t { WU_KMH = 0, WU_MPH, WU_KT, WU_MS, WU_COUNT };
 enum HourBeep : uint8_t { HB_OFF = 0, HB_DAY, HB_ALWAYS, HB_COUNT };  // HB_DAY: not in the night hours
 enum IdleMode : uint8_t { IDLE_STAY = 0, IDLE_HOME, IDLE_ROTATE, IDLE_COUNT };
@@ -44,6 +51,11 @@ struct DateNote {
   char name[21];          // empty = unused
 };
 
+struct WorldClock {
+  char name[17];          // empty = unused
+  char tz[64], zone[34];  // POSIX rule used by the device, IANA name it came from
+};
+
 struct Settings {
   float lat, lon;
   bool locSet;            // false until a location is chosen
@@ -62,6 +74,7 @@ struct Settings {
   PriceAlert alerts[MAX_TICKERS];  // one per ticker
   DateNote dates[MAX_DATES];
   int8_t dateDays;        // how many days before a date Home shows it, 0 = on the day, -1 = never
+  WorldClock clocks[MAX_CLOCKS];
   uint8_t rainPct;        // chance from which Home warns of rain, 0 = never
   uint8_t quoteMin;       // minutes between price updates while a market is open
   uint8_t theme, brightness, colorStrength, warmth;
@@ -71,12 +84,12 @@ struct Settings {
   uint8_t nightFrom, nightTo, nightBrightness;
   uint8_t idleMode;
   uint16_t idleSec;
-  uint8_t rotateMask;     // bit per ScreenId
-  uint8_t modules;        // bit per ScreenId and MOD_CALENDAR
+  uint16_t rotateMask;    // bit per ScreenId
+  uint16_t modules;       // the same
   bool has(uint8_t m) const { return m == SC_HOME || (modules >> m & 1); }
-  uint8_t screens() const { return (modules | 1 << SC_HOME) & ((1 << SC_COUNT) - 1); }
-  uint8_t cardOrder[HOME_CARDS];    // ScreenIds, from left to right
-  uint8_t iconOrder[SC_COUNT - 1];  // the same for the bar, after Home
+  uint16_t screens() const { return (modules | 1 << SC_HOME) & SCREENS_ALL; }
+  uint8_t cardOrder[HOME_CARDS];    // from left to right: a ScreenId out of CARD_KINDS, each once at most, or 0 for nothing
+  uint8_t iconOrder[BAR_ICONS - 1];  // the same for the bar, after Home
   uint8_t icon(int i) const { return i ? iconOrder[i - 1] : (uint8_t)SC_HOME; }
   bool flip, invert, led;
   int16_t calX0, calX1, calY0, calY1;  // raw touch values at the screen edges
@@ -142,6 +155,13 @@ Month monthAt(int year, int month);              // month may be outside 0..11
 bool dateOn(const DateNote& d, int year, int month, int day);  // is it that day? month 0..11
 int dateIn(const DateNote& d, const struct tm& today, int max);  // days until it comes, -1 = more than max
 
+// ---- world clock ----
+// Seconds east of UTC at that moment, by a POSIX rule like "CET-1CEST,M3.5.0,M10.5.0/3".
+// False if the rule isn't understood. The C library can only do one zone at a time.
+bool tzOffset(const char* rule, time_t t, int32_t* off);
+int32_t localOffset(const struct tm& local, time_t t);  // the same for the clock's own zone
+long dayNumber(int year, int month, int day);           // to count days; month 0..11
+
 // ---- alarms ----
 time_t alarmNext(const Alarm& a, time_t after);  // next time it rings after that moment, 0 = never
 time_t alarmNextAny(const Alarm* a, time_t after, int* which);
@@ -171,6 +191,19 @@ struct Timer {
   void cancel() { state = TM_IDLE; }
   uint32_t left(uint32_t ms) const;  // milliseconds
   bool done(uint32_t ms);            // true once, when the time is up
+};
+
+// ---- stopwatch ----
+#define SW_MAX_MS 359999900UL  // 99:59:59.9
+struct Stopwatch {
+  bool run;
+  uint8_t laps;
+  uint32_t startMs, keptMs;
+  uint32_t lap[MAX_LAPS];             // time on the watch at the end of each, in whole tenths
+  uint32_t time(uint32_t ms) const;   // milliseconds
+  void toggle(uint32_t ms);
+  void addLap(uint32_t ms);
+  void reset() { run = false; laps = 0; keptMs = 0; }
 };
 
 // ---- light ----

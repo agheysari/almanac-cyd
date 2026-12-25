@@ -13,7 +13,8 @@
 - **What is coming:** a line on Home warns of rain or snow, counts down to birthdays and holidays, and tells when a price is reached.
 - **Weather** for the next 24 hours and five days.
 - **Sun and moon:** where the sun is now, sunrise, sunset, twilight, and the moon as it looks tonight.
-- **Timer** with quick buttons or any time you set, and **five alarms** with weekdays, snooze and a rising sound.
+- **World clock** with up to six cities.
+- **Timer** with quick buttons or any time you set, a **stopwatch** with laps, and **five alarms** with weekdays, snooze and a rising sound.
 - **Calendar** to look up any month.
 - **Markets:** up to eight shares, funds, indexes, currencies or coins, each with a chart of the day.
 - **Only what you want:** each of these can be switched off.
@@ -33,11 +34,11 @@ Tap an icon at the bottom to change screen, or press the board's **BOOT** button
 
 <img src="docs/images/home.png" width="420" align="right" alt="Home: large clock with seconds, weather, sunrise and a share price">
 
-A large clock with today's weather, the next sunrise or sunset, and your watchlist in turn. You choose which symbols take part. The next alarm is at the top. Tap a card to open its screen, the **date** for the calendar, or the icon at the top right for the settings.
+A large clock with three tiles below. You choose what each one shows: the weather, the next sunrise or sunset, your watchlist, a city of the world clock, or nothing. The watchlist and the cities take turns. The next alarm is at the top. Tap a tile to open its screen, the **date** for the calendar, or the icon at the top right for the settings.
 
 While a timer runs, a bar under the clock shows how much is left. It turns grey when the timer is paused.
 
-When there is something to tell, there is a line above the cards. Several take turns. Tap it to open the screen it belongs to.
+When there is something to tell, there is a line above the tiles. Several take turns. Tap it to open the screen it belongs to.
 
 - **Rain, snow or a thunderstorm** in the next 12 hours, with its chance. You choose from which chance.
 - **Price alerts:** a symbol is above or below a price you set, or has moved by some percent today. Two soft notes play, except in the night hours, and the line stays until you tap it. A price goes off once; a move comes at most once a day.
@@ -45,8 +46,10 @@ When there is something to tell, there is a line above the cards. Several take t
 
 <br clear="right">
 
-| A price alert | A date |
+| World clock on a tile | Two tiles |
 |:---:|:---:|
+| <img src="docs/images/tile-world.png" width="400" alt="Home with the tiles Weather, World clock and Markets"> | <img src="docs/images/tile-two.png" width="400" alt="Home with two wider tiles: World clock, and sun and moon"> |
+| **A price alert** | **A date** |
 | <img src="docs/images/note-price.png" width="400" alt="Home with the line: SPY above 750.00"> | <img src="docs/images/note-date.png" width="400" alt="Home with the line: 3 days to Mum's birthday"> |
 
 ### Weather
@@ -73,6 +76,14 @@ Tap the date on Home. The arrows change the month, and tapping the month's name 
 
 <br clear="right">
 
+### World clock
+
+<img src="docs/images/world.png" width="420" align="right" alt="New York, London and Tokyo, each with its time, the day and the difference in hours">
+
+Up to six cities, which you choose on the settings page. Each has its time, how far it is ahead or behind, and the day if it is another one there. The sun or moon next to it shows whether it is between 6:00 and 18:00 there. Changes to and from summer time are automatic.
+
+<br clear="right">
+
 ### Timer
 
 <img src="docs/images/timer.png" width="420" align="right" alt="Timer with four time buttons">
@@ -88,6 +99,14 @@ When the time is up, the screen turns to the theme's bright colour and pulses, w
 | <img src="docs/images/timer-manual.png" width="400" alt="Up and down arrows for hours, minutes and seconds"> | <img src="docs/images/ring-timer.png" width="400" alt="Time's up in large letters on a bright background, with the time since it ended"> |
 | **Timer running** | **Home while it runs** |
 | <img src="docs/images/timer-run.png" width="400" alt="Timer running with 7:40 left"> | <img src="docs/images/home-timer.png" width="400" alt="Home with a bar under the clock showing how much of the timer is left"> |
+
+### Stopwatch
+
+<img src="docs/images/stopwatch.png" width="420" align="right" alt="Stopwatch at 4:07.6 with the last three laps, and the buttons Lap and Stop">
+
+It counts in tenths of a second, for up to 100 hours. **Lap** notes the time of a lap and the total; the list shows three at a time and holds 99. It runs on when you go to another screen: its time is then at the top of Home, unless a timer is running too. The time is lost if the power is cut.
+
+<br clear="right">
 
 ### Alarms
 
@@ -125,7 +144,7 @@ From 22:00 to 7:00, unless you change it, the screen dims. After 20 seconds only
 
 ## Modules
 
-Weather, Sun and moon, Timer, Alarms, Calendar and Markets can each be switched off on the settings page. A module that is off disappears from the bar and from Home, and stops working: alarms don't ring, a running timer ends, and no weather or prices are downloaded. Its settings are kept for when you switch it on again.
+Weather, Sun and moon, World clock, Timer, Stopwatch, Alarms, Calendar and Markets can each be switched off on the settings page. A module that is off disappears from the bar and from Home, and stops working: alarms don't ring, a running timer or stopwatch ends, and no weather or prices are downloaded. Its settings are kept for when you switch it on again.
 
 | Weather, Sun and moon only | Everything off |
 |:---:|:---:|
@@ -176,12 +195,13 @@ Open `http://almanac.local`, or the address behind the icon at the top right of 
 
 - **Screen now:** a live picture. Tap it to press the same spot on the device.
 - **Modules:** switch the parts you don't use off.
-- **Order on the screen:** drag the tiles on Home and the icons at the bottom into the order you like.
+- **Order on the screen:** choose what each of the three tiles on Home shows, and drag the icons at the bottom into the order you like.
 - **Alarms and sound:** time, days, name, snooze length, volume, a beep every hour (off, by day, or day and night), and sound tests.
 - **Location:** search or coordinates, and the time zone.
 - **Clock and weather:** 12 or 24 hours, seconds on Home, the time on every screen, °C or °F, wind in km/h, mph, kt or m/s, the rain warning, and the four timer buttons.
+- **World clock:** up to six cities, their names and their order.
 - **Dates:** up to 16, once or every week, two weeks, month or year, and how many days before Home shows them.
-- **Markets:** the watchlist and its order, which symbols take turns on Home, and how often prices are updated, and price alerts. With none ticked, Home has no Markets card.
+- **Markets:** the watchlist and its order, which symbols take turns on Home, and how often prices are updated, and price alerts. With none ticked, Home has no Markets tile.
 - **Look:** theme, brightness, colour strength and warmth. The brightness can follow the light in the room, between a setting for a lit room and one for a dark room. The board's sensor is simple: it can't tell a lit room from a sunny one.
 - **When nobody touches it:** stay, go to Home, or change screens in turn; night hours.
 - **Device:** turn the screen 180°, invert colours, address, page password, touch calibration, restart, firmware update, and a **settings file** to save everything and load it back, or onto a second board. The file has your location in it, but not the password or the Wi-Fi.
@@ -198,10 +218,11 @@ The page has no password until you set one, so anyone on your Wi-Fi can change s
 |---|---|---|
 | Weather | [Open-Meteo](https://open-meteo.com/), CC BY 4.0, free for non-commercial use | every 15 minutes |
 | Prices | Yahoo Finance | every 2 minutes while a market on your list is open, else every 10 |
-| Clock | NTP (pool.ntp.org, Google, Cloudflare) | every hour |
+| Clock | NTP (pool.ntp.org, Google, Cloudflare) | at the start, then every hour |
 | Place search and map (settings page) | [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | when you search |
 
 - Yahoo has no official free service for this. It has worked for years, but could change or stop without notice. Prices can be delayed. Don't trade on them.
+- Without Wi-Fi the clock runs on by itself. Only after a power cut does it need the internet to know the time again. The settings page says when it was last set.
 - **What it sends:** your location, rounded to about 1 km, to Open-Meteo; your symbols to Yahoo; and a request for the time to the time servers. A module that is off sends nothing. The map on the settings page is loaded from OpenStreetMap by your browser and shows the coordinates you entered.
 - The device doesn't check the security certificates of these servers. It sends them no passwords or keys.
 - Symbols are the ones on [Yahoo Finance](https://finance.yahoo.com/lookup): `AAPL`, `VFV.TO` for Toronto, `^GSPC` for an index, `GC=F` for gold, `BTC-USD`, `CAD=X`.
@@ -232,7 +253,7 @@ New firmware runs on trial for about a minute. It is kept once the screen, Wi-Fi
 ## For developers
 
 ```
-src/model.*        settings, alarms, timer: plain rules, no hardware
+src/model.*        settings, alarms, timer, stopwatch, time zones: plain rules, no hardware
 src/astro.*        sun and moon
 src/feeds.*        weather and price answers -> data
 src/config.*       settings <-> JSON
@@ -255,7 +276,7 @@ tools/release.py   files for a release and the installer page, see .github/workf
 node tools/sim/run.mjs pictures
 ```
 
-This compiles the real code with the ESP32 compiler, runs it in a small interpreter, checks the rules (alarms across clock changes, moon phases, sunrise, feeds, settings, what each tap does) and writes a picture of every screen. It does not cover Wi-Fi, the display chip, real touch or sound.
+This compiles the real code with the ESP32 compiler, runs it in a small interpreter, checks the rules (alarms across clock changes, time zones, moon phases, sunrise, feeds, settings, what each tap does) and writes a picture of every screen. It does not cover Wi-Fi, the display chip, real touch or sound.
 
 **Settings page.** `node tools/mock_device.mjs 8099 docs/images/home.png`, then open `http://localhost:8099`.
 

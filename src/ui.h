@@ -20,6 +20,7 @@ bool uiRinging();
 const char* uiNote(int i);              // what Home has to say, nullptr = no more
 int uiRoomLight();                      // 0 = dark .. 100 = lit
 int uiTimerLeft();                      // seconds, -1 = no timer
+int uiStopwatch();                      // seconds, -1 = not running
 struct TouchLog { uint32_t ms; uint16_t held; int16_t x, y; };  // presses on the screen itself
 extern TouchLog gTouches[6];            // the latest ones
 extern uint32_t gTouchCount;

@@ -123,9 +123,11 @@ static void getStatus() {
   }
   d["ringing"] = uiRinging();
   if (uiTimerLeft() >= 0) d["timer"] = uiTimerLeft();
+  if (uiStopwatch() >= 0) d["stopwatch"] = uiStopwatch();
   time_t now = time(nullptr);
   d["clock"] = now > CLOCK_VALID;
   if (now > CLOCK_VALID) timeText(d, "time", now);
+  if (gClockSetMs) d["clockSet"] = (millis() - gClockSetMs) / 1000;  // seconds since the network last set it
   if (uiNextAlarm()) timeText(d, "nextAlarm", uiNextAlarm());
   lockData();
   JsonObject w = d["weather"].to<JsonObject>();

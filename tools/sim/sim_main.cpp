@@ -48,6 +48,7 @@ static DateNote dn(int y, int m, int d, int repeat, const char* name) {
 }
 static Settings cfg;
 static Timer timer;
+static Stopwatch watch;
 static Frame f;
 static char missed[20];
 static PriceHit hits[MAX_TICKERS];
@@ -257,9 +258,15 @@ extern "C" int sim_tests() {
   configDefaults(s);
   s.alarms[0] = mk(6, 45, 0x3E, true, true, "Caf\xC3\xA9");
   strcpy(s.webPass, "secret");
-  const uint8_t CO[] = {5, 1, 2}, IO[] = {4, 5, 1, 3, 2};
+  const uint8_t CO[] = {5, 1, 2}, IO[] = {4, 8, 5, 1, 7, 3, 2};
   memcpy(s.cardOrder, CO, 3);
-  memcpy(s.iconOrder, IO, 5);
+  memcpy(s.iconOrder, IO, 7);
+  strcpy(s.clocks[1].name, "Saint John\xE2\x80\x99s");
+  strcpy(s.clocks[1].tz, "<-0330>3:30<-0230>2:30,M3.2.0,M11.1.0");
+  strcpy(s.clocks[1].zone, "America/St_Johns");
+  memset(&s.clocks[2], 0, sizeof(s.clocks[2]));
+  s.modules &= ~(1 << SC_WORLD);
+  s.rotateMask = 1 << SC_WORLD;
   s.homeTickers = 0xFF & ~2;  // the second one not on Home
   s.alerts[1] = {512.25f, 0, 2.5f};
   s.alerts[3] = {0, 40000, 0};
@@ -276,7 +283,8 @@ extern "C" int sim_tests() {
   JsonDocument d2;
   configToJson(r, d2.to<JsonObject>(), true);
   check(d == d2 && !strcmp(r.webPass, "secret"), "settings don't survive saving");
-  check(!memcmp(r.cardOrder, CO, 3) && !memcmp(r.iconOrder, IO, 5), "orders don't survive saving");
+  check(!memcmp(r.cardOrder, CO, 3) && !memcmp(r.iconOrder, IO, 7), "orders don't survive saving");
+  check(!memcmp(r.clocks, s.clocks, sizeof(r.clocks)) && r.clocks[1].name[0] && !r.clocks[2].name[0] && !r.has(SC_WORLD) && r.rotateMask == 1 << SC_WORLD, "cities don't survive saving");
   check(r.alerts[1].above == 512.25f && r.alerts[1].move == 2.5f && r.alerts[3].below == 40000 && !r.alerts[0].above, "alerts don't survive saving");
   check(r.dates[0].day == 29 && r.dates[1].repeat == DR_2WEEKS && !strcmp(r.dates[0].name, "Zo\xC3\xAB") && !r.dates[2].name[0] && r.dateDays == -1, "dates don't survive saving");
   check(!r.rainPct && r.autoBright && r.darkBrightness == 77, "rain and light don't survive saving");
@@ -298,6 +306,12 @@ extern "C" int sim_tests() {
   check(!strcmp(r.dates[0].name, "d") && r.dates[0].repeat == DR_COUNT - 1 && !r.dates[1].name[0], "date limits: %s", r.dates[0].name);
   check(r.dateDays == 30 && r.rainPct == 0 && r.darkBrightness == 5 && r.alerts[0].above == 0 && r.alerts[0].below == 0 && r.alerts[0].move == 1000, "more limits");
 
+  // a city needs a name and a rule that makes sense
+  deserializeJson(d, "{\"clocks\":[{\"n\":\"a\"},{\"t\":\"JST-9\"},{\"n\":\"b\",\"t\":\"nonsense\"},{\"n\":\"c\",\"t\":\"EST5EDT,M3.2.0\"},3,{\"n\":\"d\",\"t\":\"JST-9\"},"
+                     "{\"n\":\"e\",\"t\":\"<+0545>-5:45\",\"z\":\"Asia/Kathmandu\"},{\"n\":\"f\",\"t\":\"EST5EDT,M3.2.0,M11.1.0,and so on, much longer than there is room for in it\"}]}");
+  configFromJson(r, d.as<JsonObjectConst>());
+  check(!strcmp(r.clocks[0].name, "d") && !strcmp(r.clocks[1].zone, "Asia/Kathmandu") && !r.clocks[2].name[0], "cities: %s, %s, %s", r.clocks[0].name, r.clocks[1].name, r.clocks[2].name);
+
   // everything filled to the brim must fit in one entry of the flash store (4000 bytes with the closing zero)
   configDefaults(s);
   auto full = [](char* b, size_t n) { memset(b, 'W', n - 1); b[n - 1] = 0; };
@@ -308,6 +322,7 @@ extern "C" int sim_tests() {
     s.alerts[i] = {98765.43f, 12345.67f, 12.75f};
   }
   for (DateNote& x : s.dates) { x = dn(2026, 12, 28, DR_MONTH, ""); full(x.name, sizeof(x.name)); }
+  for (WorldClock& x : s.clocks) { full(x.name, sizeof(x.name)); full(x.tz, sizeof(x.tz)); full(x.zone, sizeof(x.zone)); }
   full(s.locName, sizeof(s.locName)); full(s.hostname, sizeof(s.hostname)); full(s.tz, sizeof(s.tz)); full(s.tzName, sizeof(s.tzName)); full(s.webPass, sizeof(s.webPass));
   s.lat = -51.47791f; s.lon = -120.12345f;
   d.clear();
@@ -340,6 +355,8 @@ static void demo(time_t now) {
   cfg.alarms[2] = mk(16, 15, 0x0A, false, true, "Piano lesson");
   f.cfg = &cfg;
   f.timer = &timer;
+  f.watch = &watch;
+  watch = {};
   f.missed = missed;
   f.hits = hits;
   memset(hits, 0, sizeof(hits));
@@ -354,16 +371,19 @@ static void demo(time_t now) {
   setTime(now);
 }
 
+static int iconX(int i) { return (2 * i + 1) * SCR_W / BAR_ICONS / 2; }  // with all of them on
+
 extern "C" int sim_screens(int now32) {
   zoneTz("EST5EDT,M3.2.0,M11.1.0");
   time_t now = now32;
   demo(now);
   draw("home");
-  static const char* const N[] = {"", "weather", "sky", "timer", "alarms", "markets"};
-  for (int i = 1; i < SC_COUNT; i++) {
-    check(tap(i * 53 + 26, 225) && gUi.screen == i, "icon %d", i);
-    draw(N[i]);
+  static const char* const N[] = {"", "weather", "sky", "timer", "alarms", "markets", "", "stopwatch", "world"};
+  for (int i = 1; i < BAR_ICONS; i++) {
+    check(tap(iconX(i), 225) && gUi.screen == cfg.icon(i), "icon %d", i);
+    draw(N[cfg.icon(i)]);
   }
+  uiGo(SC_MARKETS);
   // Markets: next page, then a chart
   check(tap(290, 16) && gUi.page == 1, "page button");
   draw("markets2");
@@ -467,19 +487,26 @@ extern "C" int sim_screens(int now32) {
   return fails;
 }
 
+static bool sameOrder(const uint8_t* a, std::initializer_list<int> b) {
+  for (int x : b) if (*a++ != x) return false;
+  return true;
+}
+
 // Home with every set of cards, and the bar without the screens that are off
 extern "C" int sim_modules(int now32) {
   demo(now32);
   draw("");
-  int odd = 0;  // the bell in the bar is the same on both sides
+  int odd = 0, bx = 1;  // the bell in the bar is the same on both sides
+  while (cfg.icon(bx) != SC_ALARMS) bx++;
+  bx = iconX(bx);
   for (int y = 208; y < 237; y++)
-    for (int d = 1; d < 14; d++) odd += whole[y * SCR_W + 239 - d] != whole[y * SCR_W + 239 + d];
+    for (int d = 1; d < 14; d++) odd += whole[y * SCR_W + bx - d] != whole[y * SCR_W + bx + d];
   check(!odd, "bell: %d pixels differ from the other side", odd);
-  check(cfg.modules == MOD_ALL && MOD_ALL == 126 && cfg.screens() == 63, "all on: %d", cfg.modules);
+  check(cfg.modules == MOD_ALL && MOD_ALL == 510 && cfg.screens() == 447 && MOD_CALENDAR == 6, "all on: %d", cfg.modules);
   char n[24];
   for (int i = 0; i < 8; i++) {
     cfg.modules = (i & 1 ? 1 << SC_WEATHER : 0) | (i & 2 ? 1 << SC_SKY : 0) | (i & 4 ? 1 << SC_MARKETS : 0) |
-                  (i & 1 ? 0 : 1 << SC_TIMER) | (i == 0 || i == 5 ? 1 << SC_ALARMS : 0);
+                  (i & 1 ? 0 : 1 << SC_TIMER) | (i == 0 || i == 5 ? 1 << SC_ALARMS : 0) | (i == 7 ? 1 << SC_WORLD | 1 << SC_STOPWATCH : 0);
     f.nextAlarm = cfg.has(SC_ALARMS) ? alarmNextAny(cfg.alarms, f.now, nullptr) : 0;  // as ui.cpp does
     snprintf(n, sizeof(n), "modules-%d", i);
     draw(n);
@@ -509,12 +536,26 @@ extern "C" int sim_modules(int now32) {
   uiNext(cfg, cfg.screens());
   check(gUi.screen == SC_HOME, "and comes round");
   Settings s = cfg;
+  s.modules = MOD_ALL;
   JsonDocument d;
   deserializeJson(d, "{\"modules\":2}");
   check((configFromJson(s, d.as<JsonObjectConst>()) & CHG_MODULES) && s.has(SC_WEATHER) && !s.has(SC_TIMER) && s.has(SC_HOME), "set from the page");
+  check(s.has(SC_WORLD) && s.has(SC_STOPWATCH), "a sender that hasn't heard of the new ones doesn't switch them off");
+  const uint16_t had = s.modules;
   deserializeJson(d, "{\"theme\":1}");
   configFromJson(s, d.as<JsonObjectConst>());
-  check(s.modules == 2, "left alone by older settings");
+  check(s.modules == had, "left alone by older settings");
+  deserializeJson(d, "{\"modules\":130,\"modulesKnown\":510}");
+  configFromJson(s, d.as<JsonObjectConst>());
+  check(s.modules == 130 && s.has(SC_STOPWATCH) && !s.has(SC_WORLD), "one that has does: %d", s.modules);
+  deserializeJson(d, "{\"modules\":126}");
+  configFromJson(s, d.as<JsonObjectConst>());
+  check(s.has(SC_STOPWATCH) && !s.has(SC_WORLD) && s.has(MOD_CALENDAR), "an old file leaves them as they are");
+  Settings up;  // an update from 1.8, whose settings are read over the defaults
+  configDefaults(up);
+  deserializeJson(d, "{\"modules\":118,\"rotateMask\":39,\"iconOrder\":[4,5,1,3,2]}");
+  configFromJson(up, d.as<JsonObjectConst>());
+  check(up.modules == (MOD_ALL & ~(1 << SC_TIMER)) && up.rotateMask == 39 && sameOrder(up.iconOrder, {4, 5, 1, 3, 2, 8, 7}), "update: %d", up.modules);
   cfg.modules = MOD_ALL;
   return fails;
 }
@@ -593,48 +634,88 @@ extern "C" int sim_home_tickers(int now32) {
 }
 
 // The order of cards, icons and symbols
-static bool sameOrder(const uint8_t* a, std::initializer_list<int> b) {
-  for (int x : b) if (*a++ != x) return false;
-  return true;
-}
-extern "C" int sim_order(int now32) {
+extern "C" int sim_tiles(int now32) {
   demo(now32);
-  static uint16_t part[6][96 * 72];
-  auto grab = [&](int slot, uint16_t* out) {
+  static uint16_t part[5][96 * 72];
+  auto frame = [&] {
     Canvas w = {whole, 0, SCR_H};
     drawFrame(w, f);
+  };
+  auto grab = [&](int slot, uint16_t* out) {
     for (int y = 0; y < 72; y++) memcpy(out + y * 96, whole + (128 + y) * SCR_W + 8 + slot * 104, 96 * 2);
   };
+  const uint8_t ID[] = {SC_WEATHER, SC_SKY, SC_MARKETS, SC_WORLD};
+  frame();
   for (int i = 0; i < 3; i++) grab(i, part[i]);
-  // every order of the cards: the same three pictures, elsewhere, and they open the right screen
-  const uint8_t ID[] = {SC_WEATHER, SC_SKY, SC_MARKETS};
-  for (int a = 0; a < 3; a++)
-    for (int b = 0; b < 3; b++) {
-      if (a == b) continue;
-      const int o[] = {a, b, 3 - a - b};
+  cfg.cardOrder[0] = SC_WORLD;
+  frame();
+  grab(0, part[3]);
+  // each of the four in each place, twice: the same pictures, elsewhere, and they open the right screen
+  for (int k = 0; k < 8; k++) {
+      const int by = k < 4 ? 1 : 3, o[] = {k & 3, (k + by) & 3, (k + 2 * by) & 3};
       for (int i = 0; i < 3; i++) cfg.cardOrder[i] = ID[o[i]];
-      draw("");
+      frame();
       for (int i = 0; i < 3; i++) {
-        grab(i, part[3]);
+        grab(i, part[4]);
         int odd = 0;  // the shades at a slanted edge may differ by one step with the place
-        for (int k = 0; k < 96 * 72; k++) odd += part[3][k] != part[o[i]][k];
+        for (int k = 0; k < 96 * 72; k++) odd += part[4][k] != part[o[i]][k];
         check(odd < 60, "card %d in place %d: %d pixels differ", o[i], i, odd);
         uiGo(SC_HOME);
         check(tap(8 + i * 104 + 48, 164) && gUi.screen == ID[o[i]], "card %d in place %d opens %d", o[i], i, gUi.screen);
         uiGo(SC_HOME);
       }
     }
+  // the tile of the world clock, in both widths, and tiles left empty
+  auto tile = [&](int a, int b, int d, const char* name) {
+    cfg.cardOrder[0] = a;
+    cfg.cardOrder[1] = b;
+    cfg.cardOrder[2] = d;
+    draw(name);
+    int n = 0;
+    for (int z = 0; z < gZoneCount; z++) n += gZones[z].h == 72;
+    check(n == !!a + !!b + !!d, "%s: %d tiles", name, n);
+  };
+  f.ms = 12000;
+  tile(SC_WEATHER, SC_WORLD, SC_MARKETS, "tile-world");
+  f.ms = 16000;
+  tile(SC_WEATHER, SC_WORLD, SC_MARKETS, "tile-world-next");
+  cfg.h24 = false;
+  tile(SC_WEATHER, SC_WORLD, SC_MARKETS, "tile-world-12h");
+  tile(0, SC_WORLD, SC_SKY, "tile-two");
+  cfg.h24 = true;
+  tile(0, 0, SC_WORLD, "tile-one");
+  tile(0, 0, 0, "tile-none");
+  cfg.modules &= ~(1 << SC_WORLD);
+  cfg.cardOrder[2] = SC_WORLD;
+  draw("");
+  for (int z = 0; z < gZoneCount; z++) check(gZones[z].h != 72, "a tile although its module is off");
+  cfg.modules = MOD_ALL;
+  WorldClock keep[MAX_CLOCKS];
+  memcpy(keep, cfg.clocks, sizeof(keep));
+  memset(cfg.clocks, 0, sizeof(keep));
+  tile(SC_WORLD, SC_WEATHER, SC_SKY, "tile-no-cities");
+  strcpy(cfg.clocks[4].name, "WWWWWWWWWWWWWWWW");
+  strcpy(cfg.clocks[4].tz, "<+1245>-12:45<+1345>-13:45,M9.5.0/2:45,M4.1.0/3:45");
+  tile(SC_WORLD, SC_WEATHER, SC_SKY, "tile-wide-name");
+  memcpy(cfg.clocks, keep, sizeof(keep));
+  tile(SC_WEATHER, SC_SKY, SC_MARKETS, "");
+
+  return fails;
+}
+
+extern "C" int sim_order(int now32) {
+  demo(now32);
   // the bar: Home first, the others as set, and "next" goes the same way
-  const uint8_t IO[] = {SC_MARKETS, SC_TIMER, SC_WEATHER, SC_ALARMS, SC_SKY};
+  const uint8_t IO[] = {SC_MARKETS, SC_STOPWATCH, SC_TIMER, SC_WEATHER, SC_ALARMS, SC_WORLD, SC_SKY};
   memcpy(cfg.iconOrder, IO, sizeof(IO));
   draw("order");
-  for (int i = 0; i < SC_COUNT; i++) {
+  for (int i = 0; i < BAR_ICONS; i++) {
     int want = i ? IO[i - 1] : (int)SC_HOME;
-    check(tap(i * 53 + 26, 225) && gUi.screen == want, "icon %d opens %d", i, gUi.screen);
+    check(tap(iconX(i), 225) && gUi.screen == want, "icon %d opens %d", i, gUi.screen);
     uiNext(cfg, cfg.screens());
-    check(gUi.screen == (i < 5 ? IO[i] : (int)SC_HOME), "after %d comes %d", want, gUi.screen);
+    check(gUi.screen == (i < BAR_ICONS - 1 ? IO[i] : (int)SC_HOME), "after %d comes %d", want, gUi.screen);
   }
-  cfg.modules = MOD_ALL & ~(1 << SC_TIMER | 1 << SC_SKY);
+  cfg.modules = MOD_ALL & ~(1 << SC_TIMER | 1 << SC_SKY | 1 << SC_STOPWATCH | 1 << SC_WORLD);
   uiGo(SC_HOME);
   draw("order-modules");
   check(tap(3 * 80 + 40, 225) && gUi.screen == SC_ALARMS, "last of four: %d", gUi.screen);
@@ -646,12 +727,20 @@ extern "C" int sim_order(int now32) {
   // from the page: nonsense can't lose or double anything
   Settings s;
   configDefaults(s);
-  check(sameOrder(s.cardOrder, {1, 2, 5}) && sameOrder(s.iconOrder, {1, 2, 3, 4, 5}), "as before by default");
+  check(sameOrder(s.cardOrder, {1, 2, 5}) && sameOrder(s.iconOrder, {1, 2, 8, 3, 7, 4, 5}), "the usual order");
   JsonDocument d;
   auto set = [&](const char* js) { deserializeJson(d, js); return configFromJson(s, d.as<JsonObjectConst>()); };
-  check(set("{\"cardOrder\":[5,1,2],\"iconOrder\":[5,4,3,2,1]}") == CHG_ANY && sameOrder(s.cardOrder, {5, 1, 2}) && sameOrder(s.iconOrder, {5, 4, 3, 2, 1}), "new order");
+  check(set("{\"cardOrder\":[5,1,2],\"iconOrder\":[5,4,3,2,1]}") == CHG_ANY && sameOrder(s.cardOrder, {5, 1, 2}) && sameOrder(s.iconOrder, {5, 4, 3, 2, 1, 8, 7}), "new order");
   check(!set("{\"cardOrder\":[5,1,2],\"iconOrder\":[5,4,3,2,1],\"theme\":0}"), "the same again is no change");
-  check(set("{\"cardOrder\":[2,2,0,3,99,-1,\"1\",null,300,2,2,2],\"iconOrder\":[0,3]}") && sameOrder(s.cardOrder, {2, 5, 1}) && sameOrder(s.iconOrder, {3, 5, 4, 2, 1}), "nonsense");
+  check(set("{\"cardOrder\":[8,0,2]}") == CHG_ANY && sameOrder(s.cardOrder, {8, 0, 2}), "the world clock, and an empty place");
+  check(set("{\"cardOrder\":[0,0,0]}") == CHG_ANY && sameOrder(s.cardOrder, {0, 0, 0}), "all empty");
+  set("{\"cardOrder\":[2,5,1]}");
+  for (const char* x : {"[2,2,1]", "[1,2]", "[1,2,5,8]", "[3,1,2]", "[6,1,2]", "[9,1,2]", "[40,1,2]", "[-1,1,2]", "[\"8\",1,2]", "[null,1,2]", "[300,1,2]", "8"}) {
+    char js[60];
+    snprintf(js, sizeof(js), "{\"cardOrder\":%s}", x);
+    check(!set(js) && sameOrder(s.cardOrder, {2, 5, 1}), "accepted: %s", x);
+  }
+  check(set("{\"iconOrder\":[0,6,3]}") && sameOrder(s.iconOrder, {3, 5, 4, 2, 1, 8, 7}), "nonsense");
   check(!set("{\"cardOrder\":[],\"iconOrder\":7}") && sameOrder(s.cardOrder, {2, 5, 1}), "nothing given");
 
   // symbols: the prices move with them
@@ -868,6 +957,173 @@ extern "C" int sim_notes(int now32) {
   return fails;
 }
 
+// Time zone rules against the C library, over four years: every six hours, every
+// minute before a change, and the second of the change itself
+extern "C" int sim_zones() {
+  static const char* const Z[] = {"UTC0", "EST5EDT,M3.2.0,M11.1.0", "GMT0BST,M3.5.0/1,M10.5.0", "CET-1CEST,M3.5.0,M10.5.0/3", "JST-9", "<+0545>-5:45",
+    "<-0330>3:30<-0230>2:30,M3.2.0,M11.1.0", "AEST-10AEDT,M10.1.0,M4.1.0/3", "<+1030>-10:30<+11>-11,M10.1.0,M4.1.0", "<+1245>-12:45<+1345>,M9.5.0/2:45,M4.1.0/3:45",
+    "<-04>4<-03>,M9.1.6/24,M4.1.6/24", "EET-2EEST,M4.5.5/0,M10.5.4/24", "<+14>-14", "<-11>11", "IST-1GMT0,M10.5.0,M3.5.0/1", "EST5EDT"};
+  for (const char* z : Z) {
+    zoneTz(z);
+    int bad = 0, changes = 0;
+    int32_t was = 0;
+    auto ours = [&](time_t t) {  // compared each time
+      struct tm x;
+      localtime_r(&t, &x);
+      int32_t off = 99;
+      bad += !tzOffset(z, t, &off) || off != localOffset(x, t);
+      return off;
+    };
+    const int STEP = 6 * 3600;
+    for (int i = 0; i < 4 * 1461; i++) {
+      const time_t t = 1767225600 + i * STEP;  // from 2026
+      const int32_t off = ours(t);
+      if (i && off != was) {
+        changes++;
+        for (int k = 60; k < STEP; k += 60) ours(t - k);
+        time_t lo = t - STEP, hi = t;
+        while (hi - lo > 1) { time_t mid = lo + (hi - lo) / 2; (ours(mid) == was ? lo : hi) = mid; }
+      }
+      was = off;
+    }
+    check(!bad && changes == (strchr(z, ',') || !strcmp(z, "EST5EDT") ? 8 : 0), "%s: %d wrong, %d changes", z, bad, changes);
+  }
+  int32_t off;
+  for (const char* z : {"", "X", "EST", "EST5x", "EST25", "<+05-5", "<>5", "EST5EDT,", "EST5EDT,M3.2.0", "EST5EDT,M13.2.0,M11.1.0", "EST5EDT,M3.2.7,M11.1.0", "EST5EDT,J60,J300", "EST5EDT,M3.2.0,M11.1.0 ", "EST5:", "EST5EDT,M3.2.0/,M11.1.0"})
+    check(!tzOffset(z, 1767225600, &off), "accepted: %s", z);
+  zoneTz("EST5EDT,M3.2.0,M11.1.0");
+  return fails;
+}
+
+// What a browser says for each of its zones, every ten days for a year, next to
+// what the device makes of the rule the settings page sends for it. null: before
+// the country gave up changing its clocks, which the rule is not about
+extern "C" int sim_cities(const char* js) {
+  JsonDocument d, one;
+  check(!deserializeJson(d, js), "zones.json");
+  const time_t first = d["first"];
+  Settings s;
+  configDefaults(s);
+  for (JsonObjectConst z : d["zones"].as<JsonArrayConst>()) {
+    const char* name = z["z"];
+    one.clear();
+    JsonObject o = one["clocks"].add<JsonObject>();
+    o["n"] = "x";
+    o["z"] = z["z"];
+    o["t"] = z["r"];
+    configFromJson(s, one.as<JsonObjectConst>());
+    check(!strcmp(s.clocks[0].zone, name) && !strcmp(s.clocks[0].tz, z["r"]), "not stored: %s", name);
+    int i = 0;
+    for (JsonVariantConst v : z["o"].as<JsonArrayConst>()) {
+      int32_t off = 0;
+      const int want = v | 0;
+      check(v.isNull() || (tzOffset(s.clocks[0].tz, first + i * 864000, &off) && off == want * 60), "%s, day %d: %d min, not %d", name, 3 + i * 10, (int)(off / 60), want);
+      i++;
+    }
+  }
+  return fails;
+}
+
+// The world clock, and the stopwatch
+extern "C" int sim_world(int now32) {
+  // -- the page
+  zoneTz("EST5EDT,M3.2.0,M11.1.0");
+  demo(now32);
+  uiGo(SC_WORLD);
+  auto city = [&](int i, const char* n, const char* z) { strcpy(cfg.clocks[i].name, n); strcpy(cfg.clocks[i].tz, z); };
+  memset(cfg.clocks, 0, sizeof(cfg.clocks));
+  draw("world-none");
+  const char* const C[][2] = {{"New York", "EST5EDT,M3.2.0,M11.1.0"}, {"Sydney", "AEST-10AEDT,M10.1.0,M4.1.0/3"}, {"Kathmandu", "<+0545>-5:45"}, {"Honolulu", "HST10"},
+    {"WWWWWWWWWWWWWWWW", "<+14>-14"}, {"St. John's", "<-0330>3:30<-0230>2:30,M3.2.0,M11.1.0"}};
+  char n[24];
+  for (int i = 0; i < MAX_CLOCKS; i++) {
+    city(i, C[i][0], C[i][1]);
+    for (int k = 0; k < 2; k++) {
+      cfg.h24 = !k;
+      snprintf(n, sizeof(n), "world-%d%s", i + 1, k ? "-12h" : "");
+      draw(n);
+    }
+  }
+  cfg.h24 = true;
+  cfg.clocks[1].name[0] = 0;  // a gap in the list
+  draw("world-gap");
+  setTime(at(2026, 12, 31, 3, 0));
+  draw("world-yesterday");
+  setTime(0);
+  draw("world-no-clock");
+
+  // -- stopwatch, across the wrap of millis()
+  demo(now32);
+  const uint32_t m0 = 0xFFFFF000u;
+  Stopwatch w = {};
+  w.addLap(m0);
+  check(!w.time(m0) && !w.laps, "nothing yet");
+  w.toggle(m0);
+  check(w.run && w.time(m0 + 12345) == 12345, "runs: %u", (unsigned)w.time(m0 + 12345));
+  w.addLap(m0 + 12345);
+  w.addLap(m0 + 12390);
+  check(w.laps == 1 && w.lap[0] == 12300, "one lap, in whole tenths: %d", w.laps);
+  w.toggle(m0 + 20000);
+  check(!w.run && w.time(m0 + 99999) == 20000, "stopped");
+  w.addLap(m0 + 99999);
+  check(w.laps == 1, "no laps while stopped");
+  w.toggle(m0 + 100000);
+  check(w.time(m0 + 101000) == 21000, "goes on from there");
+  for (int i = 0; i < 200; i++) w.addLap(m0 + 200000 + i * 1000);
+  check(w.laps == MAX_LAPS, "laps: %d", w.laps);
+  w.toggle(m0 + 400000000u);
+  check(!w.run && w.time(0) == SW_MAX_MS, "a limit");
+  w.toggle(5);
+  check(!w.run, "which can't be passed");
+  w.reset();
+  check(!w.time(77) && !w.laps, "reset");
+
+  // -- on the screen
+  uiGo(SC_STOPWATCH);
+  draw("");
+  check(gZoneCount == BAR_ICONS + 1 && tap(160, 176) && watch.run, "start");
+  f.ms += 67840;
+  draw("stopwatch-run");
+  const uint32_t L[] = {42300, 40950, 44120, 39870};
+  for (uint32_t l : L) { f.ms += l; check(tap(80, 176), "lap"); }
+  f.ms += 12600;
+  check(watch.laps == 4, "four laps");
+  draw("stopwatch-laps");
+  check(tap(274, 120) && gUi.laps == 1, "older laps");
+  draw("stopwatch-older");
+  tap(274, 120);
+  check(gUi.laps == 0, "and round again");
+  tap(274, 120);
+  uiGo(SC_HOME);
+  draw("home-stopwatch");
+  check(tap(230, 16) && gUi.screen == SC_STOPWATCH && !gUi.laps, "the badge leads back to it: %d", gUi.screen);
+  tap(240, 176);
+  check(!watch.run, "stop");
+  draw("stopwatch-stopped");
+  uiGo(SC_HOME);
+  draw("");
+  check(tap(230, 16) && gUi.screen == SC_ALARMS, "stopped: the badge is the alarm's again");
+  uiGo(SC_STOPWATCH);
+  tap(240, 176);
+  check(watch.run && watch.laps == 4, "resume");
+  tap(240, 176);
+  tap(80, 176);
+  check(!watch.time(f.ms) && !watch.laps, "reset");
+  tap(160, 176);
+  f.ms += 3600000 * 9 + 754321;
+  draw("stopwatch-hours");
+  tap(80, 176);
+  f.ms += 90 * 3600000u;
+  tap(80, 176);
+  draw("stopwatch-days");
+  uiGo(SC_HOME);
+  draw("home-stopwatch-days");
+  timer.start(f.ms);
+  draw("");
+  check(tap(230, 16) && gUi.screen == SC_TIMER, "a timer goes first");
+  return fails;
+}
+
 extern "C" int sim_calendar(int now32) {
   // every month of 200 years, against the C library
   for (int i = 0; i < 2400; i++) {
@@ -963,22 +1219,33 @@ extern "C" int sim_timer(int now32) {
   return fails;
 }
 
-// The same screens with 12-hour clock, Fahrenheit and every theme
-extern "C" int sim_variants(int now32) {
-  time_t now = now32;
+static void imperial(time_t now) {
   demo(now);
   cfg.h24 = false;
   cfg.tempF = true;
   cfg.windUnit = WU_MPH;
+}
+
+// The same screens with 12-hour clock, Fahrenheit and every theme
+extern "C" int sim_themes(int now32) {
+  imperial(now32);
   char n[32];
   for (int t = 0; t < THEME_COUNT; t++) {
     cfg.theme = t;
     for (int i = 0; i < SC_COUNT; i++) {
+      if (i == MOD_CALENDAR) continue;
       uiGo(i);
       snprintf(n, sizeof(n), "theme%d-%s", t, SCREEN_NAMES[i]);
       draw(n);
     }
   }
+  return fails;
+}
+
+extern "C" int sim_variants(int now32) {
+  time_t now = now32;
+  imperial(now);
+  char n[32];
   // weather pictures
   uiGo(SC_WEATHER);
   cfg.theme = 0;

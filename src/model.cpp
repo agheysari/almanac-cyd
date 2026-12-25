@@ -1,4 +1,5 @@
 #include "model.h"
+#include <ctype.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -86,7 +87,7 @@ Month monthAt(int y, int m) {
   return {y, m, DAYS[m] + (m == 1 && leap), (v + v / 4 - v / 100 + v / 400 + SHIFT[m] + 1) % 7};
 }
 
-static long dayNumber(int y, int m, int d) {  // days since 1 March of year 0; m 0..11
+long dayNumber(int y, int m, int d) {  // days since 1 March of year 0
   if (m < 2) y--;
   return 365L * y + y / 4 - y / 100 + y / 400 + (153 * ((m + 10) % 12) + 2) / 5 + d - 1;
 }
@@ -184,6 +185,94 @@ int AlarmWatch::poll(const Alarm* a, time_t now, uint32_t tzHash) {
     next[i] = alarmNext(a[i], now);
   }
   return ring;
+}
+
+// ---- world clock ----
+
+static bool tzWord(const char*& p) {  // "CET" or "<+0530>"
+  const char* a = p;
+  if (*p == '<') {
+    while (*p && *p != '>') p++;
+    return *p && ++p - a >= 5;
+  }
+  while (isalpha((unsigned char)*p)) p++;
+  return p - a >= 3;
+}
+
+static bool tzNumber(const char*& p, int& v, int lo, int hi) {
+  if (!isdigit((unsigned char)*p)) return false;
+  for (v = 0; isdigit((unsigned char)*p) && v < 1000; p++) v = v * 10 + *p - '0';
+  return v >= lo && v <= hi;
+}
+
+static bool tzTime(const char*& p, int32_t& s, int maxHours) {  // "-5", "+5:30"
+  const bool neg = *p == '-';
+  if (*p == '-' || *p == '+') p++;
+  int h, m = 0, x = 0;
+  if (!tzNumber(p, h, 0, maxHours)) return false;
+  if (*p == ':' && !tzNumber(++p, m, 0, 59)) return false;
+  if (*p == ':' && !tzNumber(++p, x, 0, 59)) return false;
+  s = h * 3600 + m * 60 + x;
+  if (neg) s = -s;
+  return true;
+}
+
+struct TzDay { int month, week, wday; int32_t at; };  // week 5 = the last one
+static bool tzDay(const char*& p, TzDay& r) {  // ",M3.5.0/2"
+  if (*p != ',' || p[1] != 'M') return false;
+  p += 2;
+  if (!tzNumber(p, r.month, 1, 12) || *p != '.' || !tzNumber(++p, r.week, 1, 5) || *p != '.' || !tzNumber(++p, r.wday, 0, 6)) return false;
+  r.at = 7200;
+  return *p != '/' || tzTime(++p, r.at, 167);
+}
+static int64_t tzMoment(const TzDay& r, int year) {  // seconds since 1970, by the clock on the wall
+  const Month m = monthAt(year, r.month - 1);
+  int d = 1 + (r.wday - m.first + 7) % 7 + (r.week - 1) * 7;
+  while (d > m.days) d -= 7;
+  return (int64_t)(dayNumber(year, r.month - 1, d) - dayNumber(1970, 0, 1)) * 86400 + r.at;
+}
+
+bool tzOffset(const char* p, time_t t, int32_t* off) {
+  int32_t west, summer;
+  if (!tzWord(p) || !tzTime(p, west, 24)) return false;
+  *off = -west;
+  if (!*p) return true;
+  if (!tzWord(p)) return false;
+  summer = *off + 3600;
+  if (*p && *p != ',') {
+    if (!tzTime(p, west, 24)) return false;
+    summer = -west;
+  }
+  TzDay a = {3, 2, 0, 7200}, b = {11, 1, 0, 7200};
+  if (*p && (!tzDay(p, a) || !tzDay(p, b) || *p)) return false;
+  struct tm x;
+  time_t local = t + *off;
+  gmtime_r(&local, &x);
+  const int64_t from = tzMoment(a, x.tm_year + 1900) - *off, to = tzMoment(b, x.tm_year + 1900) - summer;
+  if (from < to ? t >= from && t < to : t >= from || t < to) *off = summer;  // over New Year in the south
+  return true;
+}
+
+int32_t localOffset(const struct tm& l, time_t t) {
+  return (int64_t)(dayNumber(l.tm_year + 1900, l.tm_mon, l.tm_mday) - dayNumber(1970, 0, 1)) * 86400 + l.tm_hour * 3600 + l.tm_min * 60 + l.tm_sec - t;
+}
+
+// ---- stopwatch ----
+
+uint32_t Stopwatch::time(uint32_t ms) const {
+  uint32_t v = keptMs + (run ? ms - startMs : 0);
+  return v > SW_MAX_MS ? SW_MAX_MS : v;
+}
+
+void Stopwatch::toggle(uint32_t ms) {
+  keptMs = time(ms);
+  startMs = ms;
+  run = !run && keptMs < SW_MAX_MS;
+}
+
+void Stopwatch::addLap(uint32_t ms) {
+  uint32_t v = time(ms) / 100 * 100;
+  if (run && laps < MAX_LAPS && v > (laps ? lap[laps - 1] : 0)) lap[laps++] = v;
 }
 
 // ---- timer ----

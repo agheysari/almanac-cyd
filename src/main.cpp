@@ -7,6 +7,7 @@
 #include <ESPmDNS.h>
 #include <WiFi.h>
 #include <WiFiManager.h>
+#include <esp_sntp.h>
 #include "app.h"
 #include "light.h"
 #include "net.h"
@@ -20,6 +21,7 @@
 Feeds gFeeds;
 SemaphoreHandle_t gLock;
 volatile uint8_t gPending = DO_NOTHING;
+volatile uint32_t gClockSetMs = 0;
 
 static bool bootButton() { return digitalRead(PIN_BOOT_BTN) == LOW; }
 
@@ -114,6 +116,9 @@ void setup() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);  // quicker answers from the settings page
 
+  // every hour; by itself the library asks only every 3 hours
+  sntp_set_sync_interval(3600000);
+  sntp_set_time_sync_notification_cb([](struct timeval*) { gClockSetMs = millis() | 1; });
   configTzTime(gCfg.tz, "pool.ntp.org", "time.google.com", "time.cloudflare.com");
   webBegin();
   netBegin();

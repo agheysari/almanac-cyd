@@ -197,11 +197,11 @@ extern "C" void sim_device() {
   check(sTimer.setS == before + 60, "bounce counted once: %u", (unsigned)(sTimer.setS - before));
   run(0.5f);
   uiButton();
-  check(gUi.screen == SC_ALARMS, "BOOT shows the next screen");
+  check(gUi.screen == SC_STOPWATCH, "BOOT shows the next screen");
 
   // idle
   run(58);
-  check(gUi.screen == SC_ALARMS, "not idle yet");
+  check(gUi.screen == SC_STOPWATCH, "not idle yet");
   run(4);
   check(gUi.screen == SC_HOME, "back to Home");
   gCfg.idleMode = IDLE_ROTATE;
@@ -250,6 +250,45 @@ extern "C" void sim_device() {
   run(1);
   check(gUi.mode == MD_SCREENS, "chart closes");
 
+  // the stopwatch: drawn at every tenth on its screen, once a second elsewhere, and it stays in view
+  gCfg.nightClock = gCfg.nightDim = false;
+  gCfg.idleMode = IDLE_HOME;
+  gCfg.idleSec = 60;
+  clockTo(15, 0, 30);
+  uiGo(SC_STOPWATCH);
+  run(1);
+  press(160, 176);
+  check(uiStopwatch() == 0, "stopwatch runs");
+  int d0 = sDraws;
+  for (int i = 0; i < 1000; i++) { uiLoop(); sMs += 10; }
+  check(sDraws - d0 >= 99 && sDraws - d0 <= 112, "ten pictures a second: %d in 10 s", sDraws - d0);
+  run(300);
+  check(gUi.screen == SC_STOPWATCH && uiStopwatch() >= 310, "stays in view, %d s", uiStopwatch());
+  gCfg.nightClock = true;
+  clockTo(23, 0, 0);
+  run(60);
+  check(gUi.mode == MD_SCREENS, "at night too");
+  uiGo(SC_HOME);
+  d0 = sDraws;
+  run(10);
+  check(sDraws - d0 <= 12, "once a second on Home: %d", sDraws - d0);
+  run(20);
+  check(gUi.mode == MD_NIGHT && uiStopwatch() > 0, "elsewhere the night clock comes, and it runs on");
+  gCfg.nightClock = false;
+  clockTo(16, 0, 0);
+  uiGo(SC_STOPWATCH);
+  run(1);
+  press(240, 176);
+  check(uiStopwatch() < 0 && sStop.time(sMs) > 390000, "stopped");
+  run(62);
+  check(gUi.screen == SC_HOME && sStop.time(sMs) > 390000, "then back to Home, the time is kept");
+  sStop.toggle(sMs);
+  gCfg.modules = MOD_ALL & ~(1 << SC_STOPWATCH);
+  run(1);
+  check(uiStopwatch() < 0 && !sStop.time(sMs), "ends with its module");
+  gCfg.modules = MOD_ALL;
+  gCfg.idleMode = IDLE_STAY;
+
   // settings: Wi-Fi setup and calibration are left to the main loop
   gPending = DO_NOTHING;
   uiEvent(EV_WIFI);
@@ -290,7 +329,7 @@ extern "C" void sim_off() {
   gCfg.nightClock = gCfg.nightDim = false;
   gCfg.idleMode = IDLE_STAY;
   sMissed[0] = 0;
-  const uint8_t NO_ALARM = MOD_ALL & ~(1 << SC_ALARMS), NO_TIMER = MOD_ALL & ~(1 << SC_TIMER);
+  const uint16_t NO_ALARM = MOD_ALL & ~(1 << SC_ALARMS), NO_TIMER = MOD_ALL & ~(1 << SC_TIMER);
   setAlarm(0, 7, 0, 0x7F, "Work");
   clockTo(6, 59, 50);
   gCfg.modules = NO_ALARM;

@@ -35,6 +35,7 @@ struct Note {
 struct Frame {
   Settings* cfg;
   Timer* timer;
+  Stopwatch* watch;
   Weather wx;
   Quote q[MAX_TICKERS];
   Sky sky;
@@ -59,6 +60,7 @@ struct Ui {
   int16_t month;        // calendar: months away from this one
   uint8_t day;          // calendar: the day whose name is shown, 0 = none
   bool manual;          // Timer: arrows for hours, minutes and seconds
+  uint8_t laps;         // Stopwatch: page of the list, 0 = the latest
   int8_t sel;           // alarm slot or ticker shown
   Alarm draft;          // alarm being edited
 };
@@ -75,7 +77,7 @@ void drawFrame(Canvas& c, Frame& f);                    // call once per strip
 void drawMessage(Canvas& c, uint8_t theme, const char* title, const char* const* lines, int n, int big);
 bool uiTapAt(Frame& f, int x, int y, bool held);        // held: repeat while the finger stays down
 void uiGo(uint8_t screen);
-void uiNext(const Settings& s, uint8_t mask);  // the next one in the bar that is in the mask
+void uiNext(const Settings& s, uint16_t mask);  // the next one in the bar that is in the mask
 
 struct Zone { int16_t x, y, w, h; uint8_t act; int8_t arg; bool rep; };
 extern Zone gZones[40];

@@ -20,6 +20,13 @@ void configDefaults(Settings& s) {
     strlcpy(s.tickers[i].name, T[i][1], sizeof(s.tickers[i].name));
   }
   s.homeTickers = 0xFF;
+  static const char* const W[][3] = {{"New York", "EST5EDT,M3.2.0,M11.1.0", "America/New_York"},
+    {"London", "GMT0BST,M3.5.0/1,M10.5.0", "Europe/London"}, {"Tokyo", "JST-9", "Asia/Tokyo"}};
+  for (int i = 0; i < 3; i++) {
+    strlcpy(s.clocks[i].name, W[i][0], sizeof(s.clocks[i].name));
+    strlcpy(s.clocks[i].tz, W[i][1], sizeof(s.clocks[i].tz));
+    strlcpy(s.clocks[i].zone, W[i][2], sizeof(s.clocks[i].zone));
+  }
   s.quoteMin = 2;
   s.dateDays = 3;
   s.rainPct = 50;
@@ -32,11 +39,13 @@ void configDefaults(Settings& s) {
   s.nightBrightness = 12;
   s.idleMode = IDLE_HOME;
   s.idleSec = 60;
-  s.rotateMask = 1 << SC_HOME | 1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_MARKETS;
+  s.rotateMask = 1 << SC_HOME | 1 << SC_WEATHER | 1 << SC_SKY | 1 << SC_WORLD | 1 << SC_MARKETS;
   s.modules = MOD_ALL;
   const uint8_t C[] = {SC_WEATHER, SC_SKY, SC_MARKETS};
   memcpy(s.cardOrder, C, sizeof(C));
-  for (int i = 1; i < SC_COUNT; i++) s.iconOrder[i - 1] = i;
+  const uint8_t I[] = {SC_WEATHER, SC_SKY, SC_WORLD, SC_TIMER, SC_STOPWATCH, SC_ALARMS, SC_MARKETS};
+  static_assert(sizeof(I) == sizeof(s.iconOrder), "an icon is missing");
+  memcpy(s.iconOrder, I, sizeof(I));
   s.led = true;
   s.calX0 = 200; s.calX1 = 3700; s.calY0 = 240; s.calY1 = 3800;
   strlcpy(s.hostname, "almanac", sizeof(s.hostname));
@@ -78,6 +87,12 @@ void configToJson(const Settings& s, JsonObject o, bool secrets) {
     JsonObject x = dt.add<JsonObject>();
     x["d"] = n.year * 10000L + n.month * 100 + n.day; x["r"] = n.repeat; x["n"] = n.name;
   }
+  JsonArray wc = o["clocks"].to<JsonArray>();
+  for (const WorldClock& w : s.clocks) {
+    if (!w.name[0]) continue;
+    JsonObject x = wc.add<JsonObject>();
+    x["n"] = w.name; x["t"] = w.tz; x["z"] = w.zone;
+  }
   o["dateDays"] = s.dateDays;
   o["rainPct"] = s.rainPct;
   o["quoteMin"] = s.quoteMin;
@@ -87,7 +102,7 @@ void configToJson(const Settings& s, JsonObject o, bool secrets) {
   o["nightDim"] = s.nightDim; o["nightClock"] = s.nightClock;
   o["nightFrom"] = s.nightFrom; o["nightTo"] = s.nightTo; o["nightBrightness"] = s.nightBrightness;
   o["idleMode"] = s.idleMode; o["idleSec"] = s.idleSec; o["rotateMask"] = s.rotateMask;
-  o["modules"] = s.modules;
+  o["modules"] = s.modules; o["modulesKnown"] = MOD_ALL;
   JsonArray co = o["cardOrder"].to<JsonArray>(), io = o["iconOrder"].to<JsonArray>();
   for (uint8_t i : s.cardOrder) co.add(i);
   for (uint8_t i : s.iconOrder) io.add(i);
@@ -132,6 +147,23 @@ static bool order(JsonVariantConst v, uint8_t* dst, int n) {
   for (int i = 0; i < n; i++) add(dst[i]);
   if (!memcmp(out, dst, n)) return false;
   memcpy(dst, out, n);
+  return true;
+}
+
+// The tiles on Home: taken as a whole or not at all
+static bool tiles(JsonVariantConst v, uint8_t* dst) {
+  if (!v.is<JsonArrayConst>() || v.size() != HOME_CARDS) return false;
+  uint8_t out[HOME_CARDS];
+  uint32_t seen = 0;
+  for (int i = 0; i < HOME_CARDS; i++) {
+    if (!v[i].is<uint8_t>()) return false;
+    const uint8_t id = out[i] = v[i].as<uint8_t>();
+    if (!id) continue;
+    if (id >= SC_COUNT || !(CARD_KINDS >> id & 1) || seen >> id & 1) return false;
+    seen |= 1u << id;
+  }
+  if (!memcmp(out, dst, sizeof(out))) return false;
+  memcpy(dst, out, sizeof(out));
   return true;
 }
 
@@ -248,6 +280,23 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
     if (!same) memcpy(s.dates, n, sizeof(n));
     ch(!same);
   }
+  if (o["clocks"].is<JsonArrayConst>()) {
+    WorldClock w[MAX_CLOCKS];
+    memset(w, 0, sizeof(w));
+    int i = 0;
+    for (JsonObjectConst x : o["clocks"].as<JsonArrayConst>()) {
+      if (i >= MAX_CLOCKS) break;
+      WorldClock n;
+      memset(&n, 0, sizeof(n));
+      int32_t off;
+      // a rule that was cut off or makes no sense would show a wrong time
+      if (!str(x["n"], n.name, sizeof(n.name)) || strlen(x["t"] | "") >= sizeof(n.tz) || !str(x["t"], n.tz, sizeof(n.tz)) || !tzOffset(n.tz, 0, &off)) continue;
+      str(x["z"], n.zone, sizeof(n.zone));
+      w[i++] = n;
+    }
+    ch(memcmp(w, s.clocks, sizeof(w)) != 0);
+    memcpy(s.clocks, w, sizeof(w));
+  }
   ch(num(o["dateDays"], s.dateDays, -1, 30));
   ch(num(o["rainPct"], s.rainPct, 0, 100));
   ch(num(o["quoteMin"], s.quoteMin, 1, 60));
@@ -265,9 +314,15 @@ uint32_t configFromJson(Settings& s, JsonObjectConst o) {
   ch(num(o["idleMode"], s.idleMode, 0, IDLE_COUNT - 1));
   ch(num(o["idleSec"], s.idleSec, 5, 3600));
   ch(num(o["rotateMask"], s.rotateMask, 1, (1 << SC_COUNT) - 1));
-  ch(num(o["modules"], s.modules, 0, MOD_ALL), CHG_MODULES);
-  ch(order(o["cardOrder"], s.cardOrder, HOME_CARDS));
-  ch(order(o["iconOrder"], s.iconOrder, SC_COUNT - 1));
+  // modules the sender hasn't heard of stay as they are: settings from an older version don't switch off what is new
+  uint16_t m = s.modules;
+  num(o["modules"], m, 0, MOD_ALL);
+  const uint16_t known = o["modulesKnown"] | MOD_OLD;
+  m = (m & known) | (s.modules & ~known);
+  ch(m != s.modules, CHG_MODULES);
+  s.modules = m;
+  ch(tiles(o["cardOrder"], s.cardOrder));
+  ch(order(o["iconOrder"], s.iconOrder, BAR_ICONS - 1));
   ch(flag(o["flip"], s.flip), CHG_DISPLAY);
   ch(flag(o["invert"], s.invert), CHG_DISPLAY);
   ch(flag(o["led"], s.led));
