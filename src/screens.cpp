@@ -894,13 +894,13 @@ static void timerScreen(Canvas& c, Frame& f) {
   } else if (t.state == TM_IDLE) {
     for (int i = 0; i < 4; i++) {
       int m = s.presets[i];
-      if (m >= 60 && m % 60 == 0) snprintf(b, sizeof(b), "%d h", m / 60);
-      else snprintf(b, sizeof(b), "%d min", m);
+      snprintf(b, sizeof(b), "%d min", m);
       int x = 176 + (i & 1) * 70, y = 8 + (i >> 1) * 50;
       bool on = t.setS == m * 60u;
       c.roundRect(x, y, 66, 44, 8, on ? ACC : LINE);
       c.roundRect(x + 2, y + 2, 62, 40, 7, CARD);
-      c.text(F16, b, x + 33, y + 16, on ? ACC : TEXT, CENTER);
+      const Font& pf = textWidth(F16, b) <= 58 ? F16 : F13;
+      c.text(pf, b, x + 33, y + 22 - pf.cap / 2, on ? ACC : TEXT, CENTER);
       zone(c, x, y, 66, 46, A_T_PRESET, i);
     }
     button(c, 176, 108, 66, 40, "\xE2\x80\x93", A_T_ADD, -1, false, true, F22);

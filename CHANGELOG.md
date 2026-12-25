@@ -1,5 +1,20 @@
 # Changes
 
+## 1.9.1
+
+**To install:** open the [installer page](https://agheysari.github.io/almanac-cyd/) in Chrome, Edge or Firefox on a computer, with the board on a USB cable.
+**To update over Wi-Fi:** download `almanac-1.9.1.bin` below and upload it on the clock's settings page, under **Device**. Your settings are kept.
+
+New since 1.9.0:
+
+- The timer buttons always show minutes: "60 min" instead of "1 h".
+
+Files:
+
+- `almanac-1.9.1.bin`: update over Wi-Fi
+- `almanac-1.9.1-usb.bin`: everything in one file, for `esptool write_flash 0x0`. It also erases the settings.
+- The same with `-st7789`: only if the colours are very faded, or red and blue are swapped
+
 ## 1.9.0
 
 **To install:** open the [installer page](https://agheysari.github.io/almanac-cyd/) in Chrome, Edge or Firefox on a computer, with the board on a USB cable.

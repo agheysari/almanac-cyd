@@ -1174,6 +1174,11 @@ extern "C" int sim_calendar(int now32) {
 extern "C" int sim_timer(int now32) {
   demo(now32);
   uiGo(SC_TIMER);
+  const uint16_t LONG[] = {60, 90, 120, 1439};
+  memcpy(cfg.presets, LONG, sizeof(LONG));
+  draw("timer-long");
+  demo(now32);
+  uiGo(SC_TIMER);
   // by hand: tap the time, then the arrows. Columns at 191, 240 and 289; up at 55, down at 115
   tap(210, 80);
   check(tap(86, 104) && gUi.manual, "tap the time");
